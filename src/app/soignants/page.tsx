@@ -134,9 +134,7 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
     phone: "",
     message: "",
   });
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const update =
     (key: keyof FormState) =>
@@ -145,30 +143,11 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
     ) =>
       setForm({ ...form, [key]: e.target.value });
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
-    setSending(true);
-    setError("");
-    try {
-      // Pas de base de données connectée : la candidature est conservée localement.
-      const key = "yt-caregiver-applications";
-      const prev = JSON.parse(localStorage.getItem(key) || "[]");
-      prev.push({
-        full_name: form.full_name.trim(),
-        profession: form.profession,
-        email: form.email.trim(),
-        phone: form.phone.trim() || null,
-        message: form.message.trim() || null,
-        created_at: new Date().toISOString(),
-      });
-      localStorage.setItem(key, JSON.stringify(prev));
-      await new Promise((r) => setTimeout(r, 600));
-      setSent(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Une erreur est survenue.");
-    } finally {
-      setSending(false);
-    }
+    setNotice(
+      "Aucune candidature n’a été envoyée : le backend n’est pas encore connecté. Les informations saisies ne sont pas enregistrées. Utilisez uniquement des données fictives.",
+    );
   }
 
   const inputCls =
@@ -176,121 +155,114 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Postuler comme soignant" onClose={onClose} maxWidth={500}>
-      {sent ? (
-        <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E6F4EA]">
-            <Check className="h-6 w-6 text-[#1B5E20]" />
+      <form onSubmit={submit}>
+        <p
+          role="note"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-[1.5] text-amber-900"
+        >
+          Formulaire en préproduction : aucune donnée ne sera envoyée ni
+          enregistrée. Utilisez uniquement des données fictives.
+        </p>
+        <p className="text-sm leading-[1.5] text-slate-500">
+          Laissez-nous vos coordonnées, nous vous recontactons.
+        </p>
+        <label htmlFor="ap-name" className="mt-4 block text-sm font-semibold">
+          Nom complet
+        </label>
+        <input
+          id="ap-name"
+          required
+          value={form.full_name}
+          onChange={update("full_name")}
+          className={inputCls}
+        />
+        <label
+          htmlFor="ap-profession"
+          className="mt-4 block text-sm font-semibold"
+        >
+          Profession
+        </label>
+        <select
+          id="ap-profession"
+          value={form.profession}
+          onChange={update("profession")}
+          className={`${inputCls} bg-white`}
+        >
+          {PROFESSIONS.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="ap-email" className="block text-sm font-semibold">
+              Email
+            </label>
+            <input
+              id="ap-email"
+              type="email"
+              required
+              value={form.email}
+              onChange={update("email")}
+              className={inputCls}
+            />
           </div>
-          <h3 className="mt-4 font-sora text-lg font-bold">
-            Candidature envoyée !
-          </h3>
-          <p className="mt-2 text-sm text-slate-500">
-            Merci. L'équipe Yittemaak revient vers vous sous 48h ouvrées.
+          <div>
+            <label htmlFor="ap-phone" className="block text-sm font-semibold">
+              Téléphone
+            </label>
+            <input
+              id="ap-phone"
+              type="tel"
+              required
+              value={form.phone}
+              onChange={update("phone")}
+              placeholder="+221 …"
+              className={inputCls}
+            />
+          </div>
+        </div>
+        <label
+          htmlFor="ap-message"
+          className="mt-4 block text-sm font-semibold"
+        >
+          Message
+        </label>
+        <textarea
+          id="ap-message"
+          rows={3}
+          required
+          value={form.message}
+          onChange={update("message")}
+          placeholder="Spécialité, expérience, disponibilités…"
+          className={`${inputCls} resize-y`}
+        />
+        {notice && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          >
+            {notice}
           </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="mt-5 cursor-pointer rounded-[10px] bg-brand-blue px-5 py-[11px] text-sm font-semibold text-white"
+            className="cursor-pointer rounded-[10px] border border-slate-200 bg-white px-4 py-[9px] text-sm font-semibold text-slate-700"
           >
-            Fermer
+            Annuler
+          </button>
+          <button
+            type="submit"
+            className="cursor-pointer rounded-[10px] bg-brand-blue px-4 py-[9px] text-sm font-semibold text-white"
+          >
+            Envoyer ma candidature
           </button>
         </div>
-      ) : (
-        <form onSubmit={submit}>
-          <p className="text-sm leading-[1.5] text-slate-500">
-            Laissez-nous vos coordonnées, nous vous recontactons.
-          </p>
-          <label htmlFor="ap-name" className="mt-4 block text-sm font-semibold">
-            Nom complet
-          </label>
-          <input
-            id="ap-name"
-            required
-            value={form.full_name}
-            onChange={update("full_name")}
-            className={inputCls}
-          />
-          <label
-            htmlFor="ap-profession"
-            className="mt-4 block text-sm font-semibold"
-          >
-            Profession
-          </label>
-          <select
-            id="ap-profession"
-            value={form.profession}
-            onChange={update("profession")}
-            className={`${inputCls} bg-white`}
-          >
-            {PROFESSIONS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="ap-email" className="block text-sm font-semibold">
-                Email
-              </label>
-              <input
-                id="ap-email"
-                type="email"
-                required
-                value={form.email}
-                onChange={update("email")}
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label htmlFor="ap-phone" className="block text-sm font-semibold">
-                Téléphone
-              </label>
-              <input
-                id="ap-phone"
-                type="tel"
-                required
-                value={form.phone}
-                onChange={update("phone")}
-                placeholder="+221 …"
-                className={inputCls}
-              />
-            </div>
-          </div>
-          <label
-            htmlFor="ap-message"
-            className="mt-4 block text-sm font-semibold"
-          >
-            Message
-          </label>
-          <textarea
-            id="ap-message"
-            rows={3}
-            required
-            value={form.message}
-            onChange={update("message")}
-            placeholder="Spécialité, expérience, disponibilités…"
-            className={`${inputCls} resize-y`}
-          />
-          {error && <p className="mt-3 text-sm text-brand-red">{error}</p>}
-          <div className="mt-5 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-[10px] border border-slate-200 bg-white px-4 py-[9px] text-sm font-semibold text-slate-700"
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={sending}
-              className="cursor-pointer rounded-[10px] bg-brand-blue px-4 py-[9px] text-sm font-semibold text-white disabled:opacity-60"
-            >
-              {sending ? "Envoi…" : "Envoyer ma candidature"}
-            </button>
-          </div>
-        </form>
-      )}
+      </form>
     </Modal>
   );
 }

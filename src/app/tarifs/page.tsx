@@ -14,13 +14,13 @@ import {
   ChevronLeft,
   Clock,
   HeartPulse,
-  Lock,
   User,
   Users,
   UsersRound,
 } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { useForfait } from "@/components/forfait-provider";
 
 type Option = { id: string; label: string; icon: LucideIcon };
 
@@ -275,6 +275,7 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 
 export default function TarifsPage() {
   const router = useRouter();
+  const { setQuote } = useForfait();
   const [step, setStep] = useState(1);
   const [parents, setParents] = useState<string | null>(null);
   const [health, setHealth] = useState<string | null>(null);
@@ -301,22 +302,12 @@ export default function TarifsPage() {
   }
 
   function subscribe() {
-    const forfait = {
-      plan_name: plan.name,
+    setQuote({
+      planName: plan.name,
       parents: parents ? PARENTS_LABEL[parents] : null,
       health: health ? HEALTH_LABEL[health] : null,
-      frequency: frequency ? FREQUENCY_LABEL[frequency] : null,
-      options: [
-        extras.notifications && "Notifications temps réel",
-        extras.partenaires && "Accès au réseau de partenaires",
-      ].filter(Boolean),
       total,
-    };
-    try {
-      sessionStorage.setItem("yt-forfait", JSON.stringify(forfait));
-    } catch {
-      // ignore
-    }
+    });
     router.push("/inscription");
   }
 
@@ -592,22 +583,12 @@ export default function TarifsPage() {
 
         <div className="mt-10 rounded-2xl border border-slate-100 p-6 text-center shadow-[0_1px_3px_rgba(2,16,43,.05)]">
           <p className="m-0 inline-flex items-center gap-2 text-sm font-bold text-brand-navy">
-            <Lock className="h-4 w-4 text-brand-blue" /> Paiement 100% sécurisé
+            <Clock className="h-4 w-4 text-brand-blue" /> Simulation sans paiement
           </p>
           <p className="mt-2 text-sm text-slate-500">
-            Paiements sécurisés par carte bancaire, Sendwave et Orange Money.
-            Chiffrement SSL · RGPD.
+            Le paiement n’est pas encore activé en préproduction. Cette
+            simulation ne déclenche aucun débit.
           </p>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-            {["VISA", "Mastercard", "Sendwave", "Orange Money"].map((p) => (
-              <span
-                key={p}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600"
-              >
-                {p}
-              </span>
-            ))}
-          </div>
         </div>
 
         <div className="mt-12">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Sora } from "next/font/google";
 import "./globals.css";
 import ClientBody from "./ClientBody";
+import { ForfaitProvider } from "@/components/forfait-provider";
 
 const sora = Sora({
   variable: "--font-sora",
@@ -28,7 +29,9 @@ export default function RootLayout({
   return (
     <html lang="fr" className={sora.variable}>
       <body suppressHydrationWarning className="antialiased">
-        <ClientBody>{children}</ClientBody>
+        <ClientBody>
+          <ForfaitProvider>{children}</ForfaitProvider>
+        </ClientBody>
       </body>
     </html>
   );
