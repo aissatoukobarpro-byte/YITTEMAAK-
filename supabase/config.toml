@@ -1,0 +1,4 @@
+project_id = "efqywapivrlmpzphyrld"
+
+[functions.report-ready-email]
+verify_jwt = false

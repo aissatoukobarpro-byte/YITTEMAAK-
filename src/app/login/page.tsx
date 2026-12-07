@@ -1,18 +1,129 @@
 "use client";
 
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+
+type Notice = {
+  kind: "success" | "error";
+  text: string;
+};
 
 export default function LoginPage() {
-  const [notice, setNotice] = useState("");
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [step, setStep] = useState<"email" | "code" | "authenticated">("email");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function sendCode(address: string) {
+    setIsSubmitting(true);
+    setNotice(null);
+
+    try {
+      const { error } = await getSupabaseBrowserClient().auth.signInWithOtp({
+        email: address,
+        options: { shouldCreateUser: false },
+      });
+
+      if (error) {
+        console.error("Supabase OTP request failed:", error.code);
+        setNotice({
+          kind: "error",
+          text: "Le code n’a pas pu être envoyé. Vérifiez l’adresse, l’existence du compte et la configuration e-mail, puis réessayez.",
+        });
+        return;
+      }
+
+      setEmail(address);
+      setStep("code");
+      setNotice({
+        kind: "success",
+        text: "Si cette adresse correspond à un compte existant, un code lui a été envoyé.",
+      });
+    } catch {
+      console.error("Supabase OTP request could not be completed.");
+      setNotice({
+        kind: "error",
+        text: "Le service de connexion est momentanément indisponible. Réessayez plus tard.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function submitEmail(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setNotice(
-      "Aucun code n’a été envoyé : Supabase Auth et l’envoi d’e-mails ne sont pas encore configurés. L’adresse saisie n’a pas été transmise ni enregistrée. Utilisez uniquement des données fictives.",
-    );
+    const formData = new FormData(e.currentTarget);
+    const address = String(formData.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+    void sendCode(address);
+  }
+
+  async function submitCode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setNotice(null);
+
+    try {
+      const { data, error } = await getSupabaseBrowserClient().auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: "email",
+      });
+
+      if (error || !data.session) {
+        if (error) {
+          console.error("Supabase OTP verification failed:", error.code);
+        }
+        setNotice({
+          kind: "error",
+          text: "Ce code est invalide ou expiré. Vérifiez-le ou demandez-en un nouveau.",
+        });
+        return;
+      }
+
+      router.replace("/espace");
+    } catch {
+      console.error("Supabase OTP verification could not be completed.");
+      setNotice({
+        kind: "error",
+        text: "La vérification du code a échoué. Réessayez plus tard.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function signOut() {
+    setIsSubmitting(true);
+    try {
+      const { error } = await getSupabaseBrowserClient().auth.signOut();
+      if (error) {
+        console.error("Supabase sign-out failed:", error.code);
+        setNotice({
+          kind: "error",
+          text: "La déconnexion n’a pas abouti. Réessayez.",
+        });
+        return;
+      }
+      setStep("email");
+      setCode("");
+      setNotice({ kind: "success", text: "Vous êtes déconnecté." });
+    } catch {
+      console.error("Supabase sign-out could not be completed.");
+      setNotice({
+        kind: "error",
+        text: "La déconnexion n’a pas abouti. Réessayez.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -53,45 +164,120 @@ export default function LoginPage() {
 
           <p
             role="note"
-            className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+            className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700"
           >
-            Préproduction : l’envoi du code n’est pas encore activé. N’utilisez
-            pas d’adresse e-mail réelle.
+            Seuls les comptes déjà créés peuvent se connecter. Aucun compte
+            n’est créé à partir de cette page.
           </p>
 
-          <form onSubmit={submit} className="mt-6">
-            <label
-              htmlFor="login-email"
-              className="block text-sm font-semibold text-brand-navy"
-            >
-              Adresse e-mail
-            </label>
-            <input
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="vous@exemple.com"
-              required
-              className="mt-2 w-full rounded-[14px] border border-slate-200 px-5 py-4 text-base outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
-            />
-            <button
-              type="submit"
-              className="mt-5 inline-flex w-full items-center justify-center gap-3 rounded-[14px] bg-brand-blue px-5 py-4 text-base font-semibold text-white hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
-            >
-              Recevoir le code
-              <ArrowRight className="h-5 w-5" />
-            </button>
-            {notice && (
-              <p
-                role="alert"
-                aria-live="polite"
-                className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+          {step === "email" && (
+            <form onSubmit={submitEmail} className="mt-6">
+              <label
+                htmlFor="login-email"
+                className="block text-sm font-semibold text-brand-navy"
               >
-                {notice}
+                Adresse e-mail
+              </label>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="vous@exemple.com"
+                maxLength={254}
+                required
+                className="mt-2 w-full rounded-[14px] border border-slate-200 px-5 py-4 text-base outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="mt-5 inline-flex w-full items-center justify-center gap-3 rounded-[14px] bg-brand-blue px-5 py-4 text-base font-semibold text-white hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? "Envoi en cours…" : "Recevoir le code"}
+                <ArrowRight className="h-5 w-5" />
+              </button>
+            </form>
+          )}
+
+          {step === "code" && (
+            <form onSubmit={submitCode} className="mt-6">
+              <p className="text-sm leading-6 text-slate-600">
+                Saisissez le code envoyé à <strong>{email}</strong>.
               </p>
-            )}
-          </form>
+              <label
+                htmlFor="login-code"
+                className="mt-5 block text-sm font-semibold text-brand-navy"
+              >
+                Code à usage unique
+              </label>
+              <input
+                id="login-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                maxLength={10}
+                required
+                className="mt-2 w-full rounded-[14px] border border-slate-200 px-5 py-4 text-center text-xl tracking-[.3em] outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="mt-5 inline-flex w-full items-center justify-center gap-3 rounded-[14px] bg-brand-blue px-5 py-4 text-base font-semibold text-white hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? "Vérification…" : "Valider le code"}
+                <ArrowRight className="h-5 w-5" />
+              </button>
+              <div className="mt-4 flex justify-between gap-4 text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep("email");
+                    setCode("");
+                    setNotice(null);
+                  }}
+                  className="text-brand-blue underline"
+                >
+                  Modifier l’adresse
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void sendCode(email)}
+                  className="text-brand-blue underline disabled:opacity-60"
+                >
+                  Renvoyer le code
+                </button>
+              </div>
+            </form>
+          )}
+
+          {step === "authenticated" && (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => void signOut()}
+              className="mt-6 inline-flex w-full items-center justify-center rounded-[14px] border border-slate-200 px-5 py-4 text-base font-semibold text-brand-navy disabled:opacity-60"
+            >
+              {isSubmitting ? "Déconnexion…" : "Se déconnecter"}
+            </button>
+          )}
+
+          {notice && (
+            <p
+              role={notice.kind === "error" ? "alert" : "status"}
+              aria-live="polite"
+              className={`mt-4 rounded-xl border p-4 text-sm leading-6 ${
+                notice.kind === "error"
+                  ? "border-red-200 bg-red-50 text-red-900"
+                  : "border-green-200 bg-green-50 text-green-900"
+              }`}
+            >
+              {notice.text}
+            </p>
+          )}
         </section>
       </div>
     </main>

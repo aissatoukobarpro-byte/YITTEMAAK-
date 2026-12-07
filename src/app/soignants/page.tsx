@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { ChangeEvent, FormEvent, ReactNode } from "react";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
   Check,
   HeartHandshake,
@@ -12,8 +13,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { SiteHeader } from "@/components/site-header";
-import { SiteFooter } from "@/components/site-footer";
+import { useEffect, useState } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 
 const PHONE_LABEL = "+221 33 800 00 00";
 const PHONE_TEL = "+221338000000";
@@ -134,20 +135,66 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
     phone: "",
     message: "",
   });
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const update =
     (key: keyof FormState) =>
     (
-      e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+      e: ChangeEvent<
+        HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+      >,
     ) =>
       setForm({ ...form, [key]: e.target.value });
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    setNotice(
-      "Aucune candidature n’a été envoyée : le backend n’est pas encore connecté. Les informations saisies ne sont pas enregistrées. Utilisez uniquement des données fictives.",
-    );
+    setIsSubmitting(true);
+    setNotice(null);
+
+    try {
+      const { error } = await getSupabaseBrowserClient()
+        .from("caregiver_applications")
+        .insert({
+          full_name: form.full_name.trim(),
+          profession: form.profession,
+          email: form.email.trim().toLowerCase(),
+          phone: form.phone.trim(),
+          message: form.message.trim(),
+        });
+
+      if (error) {
+        console.error("Caregiver application failed:", error.code);
+        setNotice({
+          kind: "error",
+          text: "Votre candidature n’a pas pu être envoyée. Réessayez dans quelques instants.",
+        });
+        return;
+      }
+
+      setForm({
+        full_name: "",
+        profession: "Médecin",
+        email: "",
+        phone: "",
+        message: "",
+      });
+      setNotice({
+        kind: "success",
+        text: "Votre candidature a bien été enregistrée. L’équipe Yittemaak vous recontactera.",
+      });
+    } catch {
+      console.error("Caregiver application could not reach Supabase.");
+      setNotice({
+        kind: "error",
+        text: "Le service est momentanément indisponible. Réessayez dans quelques instants.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const inputCls =
@@ -158,10 +205,10 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
       <form onSubmit={submit}>
         <p
           role="note"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-[1.5] text-amber-900"
+          className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm leading-[1.5] text-slate-700"
         >
-          Formulaire en préproduction : aucune donnée ne sera envoyée ni
-          enregistrée. Utilisez uniquement des données fictives.
+          Vos coordonnées et votre message seront transmis à Yittemaak pour
+          traiter votre candidature. N’indiquez aucun détail médical.
         </p>
         <p className="text-sm leading-[1.5] text-slate-500">
           Laissez-nous vos coordonnées, nous vous recontactons.
@@ -172,6 +219,7 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
         <input
           id="ap-name"
           required
+          maxLength={120}
           value={form.full_name}
           onChange={update("full_name")}
           className={inputCls}
@@ -203,6 +251,7 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
               id="ap-email"
               type="email"
               required
+              maxLength={254}
               value={form.email}
               onChange={update("email")}
               className={inputCls}
@@ -216,6 +265,7 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
               id="ap-phone"
               type="tel"
               required
+              maxLength={40}
               value={form.phone}
               onChange={update("phone")}
               placeholder="+221 …"
@@ -233,6 +283,7 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
           id="ap-message"
           rows={3}
           required
+          maxLength={1500}
           value={form.message}
           onChange={update("message")}
           placeholder="Spécialité, expérience, disponibilités…"
@@ -240,11 +291,15 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
         />
         {notice && (
           <p
-            role="status"
+            role={notice.kind === "error" ? "alert" : "status"}
             aria-live="polite"
-            className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+            className={`mt-3 rounded-lg border p-3 text-sm ${
+              notice.kind === "error"
+                ? "border-red-200 bg-red-50 text-red-900"
+                : "border-green-200 bg-green-50 text-green-900"
+            }`}
           >
-            {notice}
+            {notice.text}
           </p>
         )}
         <div className="mt-5 flex justify-end gap-2">
@@ -257,9 +312,10 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
           </button>
           <button
             type="submit"
-            className="cursor-pointer rounded-[10px] bg-brand-blue px-4 py-[9px] text-sm font-semibold text-white"
+            disabled={isSubmitting}
+            className="cursor-pointer rounded-[10px] bg-brand-blue px-4 py-[9px] text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Envoyer ma candidature
+            {isSubmitting ? "Envoi en cours…" : "Envoyer ma candidature"}
           </button>
         </div>
       </form>
@@ -360,7 +416,10 @@ export default function SoignantsPage() {
               {EMAIL}
             </a>{" "}
             ·{" "}
-            <a href={`tel:${PHONE_TEL}`} className="text-slate-500 no-underline">
+            <a
+              href={`tel:${PHONE_TEL}`}
+              className="text-slate-500 no-underline"
+            >
               {PHONE_LABEL}
             </a>
           </p>

@@ -1,25 +1,73 @@
 "use client";
 
-import { useState } from "react";
-import type { FormEvent } from "react";
-import Link from "next/link";
-import { ArrowRight, Clock3, UserPlus } from "lucide-react";
+import { useForfait } from "@/components/forfait-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { useForfait } from "@/components/forfait-provider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+import { ArrowRight, Clock3, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import type { FormEvent } from "react";
 
 const inputClass =
   "mt-1.5 w-full rounded-[10px] border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-brand-blue";
 
 export default function InscriptionPage() {
   const { quote } = useForfait();
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{
+    kind: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setNotice(
-      "Aucune demande n’a été envoyée : Supabase n’est pas encore connecté. Les informations saisies ne sont pas enregistrées. Utilisez uniquement des données fictives et ne saisissez aucune information médicale réelle.",
-    );
+    const form = e.currentTarget;
+    const values = new FormData(form);
+    const fullName = String(values.get("full_name") ?? "").trim();
+    const email = String(values.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+    const phone = String(values.get("phone") ?? "").trim();
+    const message = String(values.get("message") ?? "").trim();
+
+    setIsSubmitting(true);
+    setNotice(null);
+
+    try {
+      const { error } = await getSupabaseBrowserClient()
+        .from("aidant_requests")
+        .insert({
+          full_name: fullName,
+          email,
+          phone: phone || null,
+          message: message || null,
+          forfait: quote,
+        });
+
+      if (error) {
+        console.error("Family access request failed:", error.code);
+        setNotice({
+          kind: "error",
+          text: "Votre demande n’a pas pu être envoyée. Réessayez dans quelques instants.",
+        });
+        return;
+      }
+
+      form.reset();
+      setNotice({
+        kind: "success",
+        text: "Votre demande a bien été enregistrée. L’équipe Yittemaak vous recontactera après examen.",
+      });
+    } catch {
+      console.error("Family access request could not reach Supabase.");
+      setNotice({
+        kind: "error",
+        text: "Le service est momentanément indisponible. Réessayez dans quelques instants.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -47,11 +95,11 @@ export default function InscriptionPage() {
           >
             <p
               role="note"
-              className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-[1.5] text-amber-900"
+              className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-[1.5] text-slate-700"
             >
-              Formulaire en préproduction : aucun renseignement ne sera envoyé
-              ni enregistré. N’utilisez que des données fictives et ne saisissez
-              pas de détails médicaux.
+              Vos coordonnées et votre forfait seront transmis à Yittemaak pour
+              traiter cette demande. N’indiquez aucun détail médical dans le
+              message.
             </p>
 
             <label
@@ -64,6 +112,7 @@ export default function InscriptionPage() {
               id="signup-name"
               name="full_name"
               autoComplete="name"
+              maxLength={120}
               required
               className={inputClass}
             />
@@ -81,6 +130,7 @@ export default function InscriptionPage() {
                   name="email"
                   type="email"
                   autoComplete="email"
+                  maxLength={254}
                   required
                   className={inputClass}
                 />
@@ -98,6 +148,7 @@ export default function InscriptionPage() {
                   type="tel"
                   autoComplete="tel"
                   placeholder="+33 …"
+                  maxLength={40}
                   className={inputClass}
                 />
               </div>
@@ -113,24 +164,30 @@ export default function InscriptionPage() {
               id="signup-message"
               name="message"
               rows={4}
+              maxLength={1500}
               placeholder="Ville de votre proche et type d’accompagnement souhaité…"
               className={`${inputClass} resize-y`}
             />
 
             <button
               type="submit"
-              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-blue px-5 py-3 text-sm font-semibold text-white"
+              disabled={isSubmitting}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-blue px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Envoyer ma demande
+              {isSubmitting ? "Envoi en cours…" : "Envoyer ma demande"}
               <ArrowRight className="h-4 w-4" />
             </button>
             {notice && (
               <p
-                role="status"
+                role={notice.kind === "error" ? "alert" : "status"}
                 aria-live="polite"
-                className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-[1.5] text-amber-900"
+                className={`mt-4 rounded-xl border p-4 text-sm leading-[1.5] ${
+                  notice.kind === "error"
+                    ? "border-red-200 bg-red-50 text-red-900"
+                    : "border-green-200 bg-green-50 text-green-900"
+                }`}
               >
-                {notice}
+                {notice.text}
               </p>
             )}
           </form>
@@ -189,11 +246,11 @@ export default function InscriptionPage() {
             <div className="rounded-2xl bg-brand-soft2 p-6">
               <p className="m-0 inline-flex items-center gap-2 text-sm font-bold text-brand-navy">
                 <Clock3 className="h-4 w-4 text-brand-blue" />
-                Formulaire en préparation
+                Après l’envoi de votre demande
               </p>
               <p className="mt-2 text-sm leading-[1.6] text-slate-600">
-                Les demandes pourront être traitées après la connexion du
-                backend et la validation du parcours de consentement.
+                Les demandes sont enregistrées dans la base de préproduction
+                pour être traitées par l’équipe Yittemaak.
               </p>
             </div>
           </aside>
