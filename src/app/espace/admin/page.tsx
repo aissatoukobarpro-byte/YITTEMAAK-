@@ -7,6 +7,8 @@ import {
 import { PortalShell } from "@/components/portal/portal-shell";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import {
+  ArrowUpRight,
+  Bell,
   CalendarClock,
   Check,
   ClipboardCheck,
@@ -68,6 +70,10 @@ type ApplicationRow = {
   status: string;
   created_at: string;
 };
+type AdminNotificationRow = Pick<
+  ApplicationRow,
+  "id" | "full_name" | "email" | "created_at"
+>;
 type SeniorRow = {
   id: string;
   full_name: string;
@@ -145,6 +151,14 @@ function formatDashboardDate(value: string | null) {
   }).format(new Date(value));
 }
 
+function formatNotificationDate(value: string) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Africa/Dakar",
+  }).format(new Date(value));
+}
+
 function reservationStatusLabel(status: string) {
   if (status === "a_venir") return "À venir";
   if (status === "termine") return "Terminé";
@@ -152,10 +166,223 @@ function reservationStatusLabel(status: string) {
   return status;
 }
 
+function AdminNotificationCenter() {
+  const client = useMemo(() => getSupabaseBrowserClient(), []);
+  const [notifications, setNotifications] = useState<AdminNotificationRow[]>(
+    [],
+  );
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [notificationError, setNotificationError] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [panelPosition, setPanelPosition] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+  const notificationRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  const updatePanelPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.max(0, Math.min(360, window.innerWidth - 32));
+    const left = Math.max(
+      16,
+      Math.min(rect.right - width, window.innerWidth - width - 16),
+    );
+    const top = Math.max(
+      12,
+      Math.min(rect.bottom + 12, window.innerHeight - 160),
+    );
+    setPanelPosition({
+      top,
+      left,
+      width,
+      maxHeight: Math.max(160, window.innerHeight - top - 16),
+    });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function refreshNotifications() {
+      const {
+        data,
+        error: queryError,
+        count,
+      } = await client
+        .from("caregiver_applications")
+        .select("id, full_name, email, created_at", { count: "exact" })
+        .eq("status", "nouvelle")
+        .order("created_at", { ascending: false })
+        .limit(6);
+
+      if (!active) return;
+      if (queryError) {
+        console.error(
+          "Could not load admin application notifications:",
+          queryError.code,
+        );
+        setNotificationError("Impossible de charger les notifications.");
+        return;
+      }
+
+      setNotifications(data ?? []);
+      setNotificationCount(count ?? 0);
+      setNotificationError("");
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshNotifications();
+      }
+    };
+
+    void refreshNotifications();
+    const intervalId = window.setInterval(refreshWhenVisible, 15000);
+    window.addEventListener("focus", refreshWhenVisible);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshWhenVisible);
+    };
+  }, [client]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    updatePanelPosition();
+
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !notificationRef.current?.contains(event.target)
+      ) {
+        setIsOpen(false);
+      }
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setIsOpen(false);
+    }
+
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", updatePanelPosition);
+    window.addEventListener("scroll", updatePanelPosition, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", updatePanelPosition);
+      window.removeEventListener("scroll", updatePanelPosition, true);
+    };
+  }, [isOpen, updatePanelPosition]);
+
+  const notificationLabel =
+    notificationCount === 1
+      ? "1 nouvelle candidature"
+      : `${notificationCount} nouvelles candidatures`;
+
+  return (
+    <div className="admin-notification-center" ref={notificationRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="admin-notification-trigger"
+        aria-label={
+          notificationCount
+            ? `Notifications : ${notificationLabel}`
+            : "Notifications"
+        }
+        aria-expanded={isOpen}
+        aria-controls="admin-notifications-panel"
+        onClick={() => {
+          if (!isOpen) updatePanelPosition();
+          setIsOpen((open) => !open);
+        }}
+      >
+        <Bell size={20} aria-hidden="true" />
+        {notificationCount > 0 && (
+          <span className="admin-notification-badge" aria-hidden="true">
+            {notificationCount > 9 ? "9+" : notificationCount}
+          </span>
+        )}
+      </button>
+      {isOpen && (
+        <section
+          id="admin-notifications-panel"
+          className="admin-notification-panel"
+          aria-label="Notifications des candidatures"
+          style={panelPosition ?? undefined}
+        >
+          <div className="admin-notification-panel-heading">
+            <div>
+              <p>Notifications</p>
+              <span>{notificationLabel}</span>
+            </div>
+            <Bell size={18} aria-hidden="true" />
+          </div>
+          {notificationError && (
+            <p className="admin-notification-error" role="alert">
+              {notificationError}
+            </p>
+          )}
+          {notifications.length ? (
+            <div className="admin-notification-list">
+              {notifications.map((notification) => (
+                <Link
+                  key={notification.id}
+                  className="admin-notification-item"
+                  href={`/espace/admin?view=applications&application=${encodeURIComponent(notification.id)}`}
+                  onClick={() => setIsOpen(false)}
+                >
+                  <span className="admin-notification-item-icon">
+                    <Bell size={16} aria-hidden="true" />
+                  </span>
+                  <span className="admin-notification-item-content">
+                    <strong>{notification.full_name}</strong>
+                    <span>{notification.email}</span>
+                    <time dateTime={notification.created_at}>
+                      {formatNotificationDate(notification.created_at)}
+                    </time>
+                  </span>
+                  <ArrowUpRight
+                    className="admin-notification-item-arrow"
+                    size={16}
+                    aria-hidden="true"
+                  />
+                </Link>
+              ))}
+            </div>
+          ) : !notificationError ? (
+            <p className="admin-notification-empty">
+              Aucune nouvelle candidature pour le moment.
+            </p>
+          ) : null}
+          {notificationCount > notifications.length && (
+            <Link
+              className="admin-notification-all"
+              href="/espace/admin?view=applications"
+              onClick={() => setIsOpen(false)}
+            >
+              Voir toutes les candidatures
+            </Link>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
 function AdminWorkspace() {
   const searchParams = useSearchParams();
   const rawView = searchParams.get("view");
   const view: AdminView = isAdminView(rawView) ? rawView : "dashboard";
+  const selectedApplicationId = searchParams.get("application");
   const profileState = usePortalProfile();
   const profile = profileState.status === "ready" ? profileState.profile : null;
   const [users, setUsers] = useState<ProfileRow[]>([]);
@@ -174,6 +401,7 @@ function AdminWorkspace() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [notificationRefreshKey, setNotificationRefreshKey] = useState(0);
 
   const client = useMemo(() => getSupabaseBrowserClient(), []);
 
@@ -424,6 +652,16 @@ function AdminWorkspace() {
     void loadView();
   }, [loadView]);
 
+  useEffect(() => {
+    if (view !== "applications" || loading || !selectedApplicationId) return;
+    const target = document.getElementById(
+      `admin-application-${selectedApplicationId}`,
+    );
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [loading, selectedApplicationId, view]);
+
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -666,21 +904,6 @@ function AdminWorkspace() {
     return "created";
   }
 
-  async function createAcceptedDoctorAccount(application: ApplicationRow) {
-    setBusy(application.id);
-    setError("");
-    setSuccess("");
-    const accountResult = await ensureDoctorAccount(application);
-    if (accountResult) {
-      setSuccess(
-        accountResult === "created"
-          ? `Compte Médecin créé pour ${application.full_name}. La personne peut demander un code OTP avec cette adresse.`
-          : `Un compte Médecin existe déjà pour ${application.email}.`,
-      );
-    }
-    setBusy("");
-  }
-
   async function updateApplicationStatus(
     application: ApplicationRow,
     status: string,
@@ -718,6 +941,7 @@ function AdminWorkspace() {
           item.id === application.id ? { ...item, status } : item,
         ),
       );
+      setNotificationRefreshKey((current) => current + 1);
       setSuccess(
         status === "acceptee"
           ? accountResult === "created"
@@ -750,6 +974,7 @@ function AdminWorkspace() {
       setApplications((current) =>
         current.filter((item) => item.id !== application.id),
       );
+      setNotificationRefreshKey((current) => current + 1);
       setSuccess("Candidature supprimée.");
     }
     setBusy("");
@@ -793,6 +1018,7 @@ function AdminWorkspace() {
                   : "GESTION"
           }
           activeHref={viewLinks[view]}
+          headerTools={<AdminNotificationCenter key={notificationRefreshKey} />}
           narrow={
             view === "users" ||
             view === "dashboard" ||
@@ -861,9 +1087,9 @@ function AdminWorkspace() {
           ) : (
             <ApplicationsView
               applications={applications}
+              selectedApplicationId={selectedApplicationId}
               busy={busy}
               onStatus={updateApplicationStatus}
-              onCreateAccount={createAcceptedDoctorAccount}
               onDelete={deleteApplication}
             />
           )}
@@ -1758,64 +1984,88 @@ function RequestsView({
 
 function ApplicationsView({
   applications,
+  selectedApplicationId,
   busy,
   onStatus,
-  onCreateAccount,
   onDelete,
 }: {
   applications: ApplicationRow[];
+  selectedApplicationId: string | null;
   busy: string;
   onStatus: (application: ApplicationRow, status: string) => void;
-  onCreateAccount: (application: ApplicationRow) => void;
   onDelete: (application: ApplicationRow) => void;
 }) {
   return (
-    <div className="portal-list">
+    <div className="portal-list admin-applications-list">
       {applications.map((application) => (
-        <article className="portal-card pad" key={application.id}>
-          <div className="portal-list-item" style={{ border: 0, padding: 0 }}>
-            <div>
+        <article
+          id={`admin-application-${application.id}`}
+          className="portal-card admin-application-card"
+          data-selected={application.id === selectedApplicationId}
+          tabIndex={-1}
+          key={application.id}
+        >
+          <div className="admin-application-content">
+            <div className="admin-application-title">
               <h3>{application.full_name}</h3>
-              <p className="portal-muted">
-                {application.profession || "Profession non précisée"} ·{" "}
-                {application.email}
-                {application.phone ? ` · ${application.phone}` : ""}
-              </p>
-              {application.message && <p>{application.message}</p>}
-            </div>
-            <div style={{ display: "grid", gap: 8 }}>
-              <select
-                aria-label={`Statut de candidature de ${application.full_name}`}
-                value={application.status}
-                disabled={busy === application.id}
-                onChange={(event) => onStatus(application, event.target.value)}
+              <span
+                className="admin-application-status-badge"
+                data-status={application.status}
               >
-                <option value="nouvelle">Nouvelle</option>
-                <option value="contactee">Contactée</option>
-                <option value="acceptee">Acceptée</option>
-                <option value="refusee">Refusée</option>
-              </select>
-              {application.status === "acceptee" && (
-                <button
-                  type="button"
-                  className="portal-button"
-                  disabled={busy === application.id}
-                  onClick={() => onCreateAccount(application)}
-                >
-                  {busy === application.id
-                    ? "Vérification…"
-                    : "Créer / vérifier le compte"}
-                </button>
+                {application.status === "acceptee"
+                  ? "Acceptée"
+                  : application.status === "refusee"
+                    ? "Refusée"
+                    : application.status === "contactee"
+                      ? "Contactée"
+                      : "Nouvelle"}
+              </span>
+            </div>
+            <div className="admin-application-contact">
+              <span className="admin-application-profession">
+                {application.profession || "Profession non précisée"}
+              </span>
+              <a href={`mailto:${application.email}`}>{application.email}</a>
+              {application.phone && (
+                <a href={`tel:${application.phone}`}>{application.phone}</a>
               )}
-              <button
-                type="button"
-                className="portal-button"
-                disabled={busy === application.id}
-                onClick={() => onDelete(application)}
-              >
-                Supprimer
-              </button>
             </div>
+            {application.message && (
+              <p className="admin-application-message">{application.message}</p>
+            )}
+          </div>
+          <div className="admin-application-actions">
+            <label
+              className="sr-only"
+              htmlFor={`application-status-${application.id}`}
+            >
+              Statut de candidature de {application.full_name}
+            </label>
+            <select
+              id={`application-status-${application.id}`}
+              className="admin-application-status"
+              data-status={application.status}
+              value={application.status}
+              disabled={busy === application.id}
+              onChange={(event) => onStatus(application, event.target.value)}
+            >
+              <option value="nouvelle">Nouvelle</option>
+              <option value="contactee">Contactée</option>
+              <option value="acceptee">Acceptée</option>
+              <option value="refusee">Refusée</option>
+            </select>
+            <p className="admin-application-account-note">
+              Accepter crée le compte Médecin s’il n’existe pas, ou vérifie le
+              compte existant.
+            </p>
+            <button
+              type="button"
+              className="portal-button admin-application-delete"
+              disabled={busy === application.id}
+              onClick={() => onDelete(application)}
+            >
+              Supprimer
+            </button>
           </div>
         </article>
       ))}

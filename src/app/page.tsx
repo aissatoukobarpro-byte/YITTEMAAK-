@@ -332,7 +332,7 @@ export default function Home() {
             <div className="aspect-video w-full overflow-hidden rounded-3xl shadow-[0_12px_24px_-8px_rgba(2,16,43,.18)]">
               <iframe
                 className="h-full w-full"
-                src="https://www.youtube.com/embed/uclSt9pSG58"
+                src="https://www.youtube-nocookie.com/embed/uclSt9pSG58"
                 title="Présentation Yittemaak"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerPolicy="strict-origin-when-cross-origin"

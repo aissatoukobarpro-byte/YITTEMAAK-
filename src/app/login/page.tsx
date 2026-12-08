@@ -1,16 +1,27 @@
 "use client";
 
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+
+const OTP_RESEND_COOLDOWN_SECONDS = 60;
+const OTP_LENGTH = 8;
 
 type Notice = {
   kind: "success" | "error";
   text: string;
 };
+
+function formatCodeSentTime(value: Date) {
+  return new Intl.DateTimeFormat("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Dakar",
+  }).format(value);
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,10 +30,34 @@ export default function LoginPage() {
   const [step, setStep] = useState<"email" | "code" | "authenticated">("email");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [codeSentAt, setCodeSentAt] = useState<Date | null>(null);
+  const [resendAvailableAt, setResendAvailableAt] = useState<number | null>(
+    null,
+  );
+  const [resendSeconds, setResendSeconds] = useState(0);
+  const [showResendConfirmation, setShowResendConfirmation] = useState(false);
+
+  useEffect(() => {
+    if (resendAvailableAt === null) {
+      setResendSeconds(0);
+      return;
+    }
+
+    const updateRemainingTime = () => {
+      setResendSeconds(
+        Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000)),
+      );
+    };
+
+    updateRemainingTime();
+    const timer = window.setInterval(updateRemainingTime, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendAvailableAt]);
 
   async function sendCode(address: string) {
     setIsSubmitting(true);
     setNotice(null);
+    setShowResendConfirmation(false);
 
     try {
       const { error } = await getSupabaseBrowserClient().auth.signInWithOtp({
@@ -39,12 +74,14 @@ export default function LoginPage() {
         return;
       }
 
+      const sentAt = new Date();
       setEmail(address);
+      setCode("");
+      setCodeSentAt(sentAt);
+      setResendAvailableAt(
+        sentAt.getTime() + OTP_RESEND_COOLDOWN_SECONDS * 1000,
+      );
       setStep("code");
-      setNotice({
-        kind: "success",
-        text: "Si cette adresse correspond à un compte existant, un code lui a été envoyé.",
-      });
     } catch {
       console.error("Supabase OTP request could not be completed.");
       setNotice({
@@ -83,7 +120,10 @@ export default function LoginPage() {
         }
         setNotice({
           kind: "error",
-          text: "Ce code est invalide ou expiré. Vérifiez-le ou demandez-en un nouveau.",
+          text:
+            error?.code === "otp_expired"
+              ? "Ce code n’est plus valide ou a expiré. Vérifiez le code du dernier e-mail reçu ou demandez-en un nouveau."
+              : "Ce code est invalide. Vérifiez-le ou demandez-en un nouveau.",
         });
         return;
       }
@@ -190,25 +230,44 @@ export default function LoginPage() {
               />
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting || resendSeconds > 0}
                 className="mt-5 inline-flex w-full items-center justify-center gap-3 rounded-[14px] bg-brand-blue px-5 py-4 text-base font-semibold text-white hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSubmitting ? "Envoi en cours…" : "Recevoir le code"}
+                {isSubmitting
+                  ? "Envoi en cours…"
+                  : resendSeconds > 0
+                    ? `Réessayez dans ${resendSeconds}s`
+                    : "Recevoir le code"}
                 <ArrowRight className="h-5 w-5" />
               </button>
+              {resendSeconds > 0 && (
+                <output className="mt-3 block text-sm text-slate-500">
+                  Vous pourrez demander un autre code dans {resendSeconds}s.
+                </output>
+              )}
             </form>
           )}
 
           {step === "code" && (
             <form onSubmit={submitCode} className="mt-6">
-              <p className="text-sm leading-6 text-slate-600">
-                Saisissez le code envoyé à <strong>{email}</strong>.
+              <p className="text-center text-base leading-7 text-slate-600">
+                Si cette adresse est reconnue, un code vient de vous être
+                envoyé.
               </p>
+              {codeSentAt && (
+                <p className="mt-5 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-sm leading-6 text-slate-700">
+                  <strong>
+                    Code envoyé à {formatCodeSentTime(codeSentAt)}.
+                  </strong>{" "}
+                  Vérifiez l’heure de l’e-mail : seul ce code fonctionne, ceux
+                  des e-mails précédents sont annulés.
+                </p>
+              )}
               <label
                 htmlFor="login-code"
                 className="mt-5 block text-sm font-semibold text-brand-navy"
               >
-                Code à usage unique
+                Code de connexion (8 chiffres)
               </label>
               <input
                 id="login-code"
@@ -216,39 +275,92 @@ export default function LoginPage() {
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                placeholder="00000000"
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
-                maxLength={10}
+                onChange={(event) =>
+                  setCode(
+                    event.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH),
+                  )
+                }
+                maxLength={OTP_LENGTH}
+                pattern={`[0-9]{${OTP_LENGTH}}`}
                 required
                 className="mt-2 w-full rounded-[14px] border border-slate-200 px-5 py-4 text-center text-xl tracking-[.3em] outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15"
               />
+              <p className="mt-3 text-sm leading-6 text-slate-500">
+                Pas d’e-mail ? Pensez à vérifier vos spams avant de demander un
+                nouveau code.
+              </p>
               <button
                 type="submit"
                 disabled={isSubmitting}
+                aria-busy={isSubmitting}
                 className="mt-5 inline-flex w-full items-center justify-center gap-3 rounded-[14px] bg-brand-blue px-5 py-4 text-base font-semibold text-white hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSubmitting ? "Vérification…" : "Valider le code"}
-                <ArrowRight className="h-5 w-5" />
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+                    <span>Vérification en cours…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Se connecter</span>
+                    <ArrowRight className="h-5 w-5" aria-hidden />
+                  </>
+                )}
               </button>
-              <div className="mt-4 flex justify-between gap-4 text-sm">
+              {showResendConfirmation && resendSeconds === 0 && codeSentAt && (
+                <fieldset className="m-0 mt-5 min-w-0 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
+                  <legend className="sr-only">
+                    Confirmer l’envoi d’un nouveau code
+                  </legend>
+                  <p className="m-0">
+                    Un nouveau code annulera celui envoyé à{" "}
+                    <strong>{formatCodeSentTime(codeSentAt)}</strong>. Avez-vous
+                    bien vérifié vos spams ?
+                  </p>
+                  <div className="mt-3 flex flex-wrap justify-end gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowResendConfirmation(false)}
+                      className="rounded-lg px-3 py-2 font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void sendCode(email)}
+                      className="rounded-lg bg-brand-blue px-3 py-2 font-semibold text-white transition hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Envoyer un nouveau code
+                    </button>
+                  </div>
+                </fieldset>
+              )}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => {
                     setStep("email");
                     setCode("");
+                    setShowResendConfirmation(false);
                     setNotice(null);
                   }}
-                  className="text-brand-blue underline"
+                  className="rounded-lg px-3 py-2 font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Modifier l’adresse
                 </button>
                 <button
                   type="button"
-                  disabled={isSubmitting}
-                  onClick={() => void sendCode(email)}
-                  className="text-brand-blue underline disabled:opacity-60"
+                  disabled={isSubmitting || resendSeconds > 0}
+                  onClick={() => setShowResendConfirmation(true)}
+                  className="rounded-lg px-3 py-2 text-right font-semibold text-brand-blue transition-colors hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:text-slate-400"
                 >
-                  Renvoyer le code
+                  {resendSeconds > 0
+                    ? `Renvoyer le code (${resendSeconds}s)`
+                    : "Renvoyer le code"}
                 </button>
               </div>
             </form>

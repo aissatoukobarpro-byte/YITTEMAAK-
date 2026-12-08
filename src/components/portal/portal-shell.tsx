@@ -39,6 +39,7 @@ export function PortalShell({
   eyebrow = "TABLEAU DE BORD",
   activeHref,
   headerAction,
+  headerTools,
   narrow = false,
   hideNavigation = false,
   className = "",
@@ -50,6 +51,7 @@ export function PortalShell({
   eyebrow?: string;
   activeHref: string;
   headerAction?: React.ReactNode;
+  headerTools?: React.ReactNode;
   narrow?: boolean;
   hideNavigation?: boolean;
   className?: string;
@@ -90,6 +92,9 @@ export function PortalShell({
         </Link>
         <div className="portal-account">
           <span>{email}</span>
+          {headerTools && (
+            <div className="portal-header-tools">{headerTools}</div>
+          )}
           <span className="portal-avatar" aria-hidden="true">
             {email.slice(0, 1).toUpperCase()}
           </span>

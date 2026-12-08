@@ -87,22 +87,22 @@ function Modal({
   }, [onClose]);
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: overlay click closes the dialog (Escape handled globally)
-    <div
-      className="fixed inset-0 z-[1000] overflow-y-auto overscroll-contain bg-black/40"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[1000] overflow-y-auto overscroll-contain bg-black/40">
       <div className="flex min-h-full items-center justify-center px-4 pb-24 pt-6 sm:py-8">
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: stops propagation only */}
-        <div
-          role="dialog"
+        <dialog
+          open
           aria-modal="true"
-          className="w-full min-w-0 rounded-2xl bg-white p-6 shadow-[0_24px_60px_-12px_rgba(2,16,43,.4)]"
+          aria-labelledby="application-dialog-title"
+          className="relative m-0 w-full min-w-0 rounded-2xl border-0 bg-white p-6 text-slate-900 shadow-[0_24px_60px_-12px_rgba(2,16,43,.4)]"
           style={{ maxWidth }}
-          onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between gap-4">
-            <h3 className="m-0 font-sora text-lg font-bold">{title}</h3>
+            <h3
+              id="application-dialog-title"
+              className="m-0 font-sora text-lg font-bold"
+            >
+              {title}
+            </h3>
             <button
               type="button"
               onClick={onClose}
@@ -113,7 +113,7 @@ function Modal({
             </button>
           </div>
           <div className="mt-4">{children}</div>
-        </div>
+        </dialog>
       </div>
     </div>
   );
@@ -252,6 +252,9 @@ function ApplyModal({ onClose }: { onClose: () => void }) {
               type="email"
               required
               maxLength={254}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               value={form.email}
               onChange={update("email")}
               className={inputCls}

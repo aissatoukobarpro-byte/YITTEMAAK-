@@ -8,12 +8,13 @@
     <title>Votre code de connexion Yittemaak</title>
   </head>
   <body
-    style="margin: 0; padding: 0; background-color: #242424; color: #b7c8e4; font-family: Arial, Helvetica, sans-serif;"
+    style="margin: 0; padding: 0; background-color: #111827; color: #e8eef8; font-family: Arial, Helvetica, sans-serif;"
   >
     <div
       style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;"
     >
-      Votre code de connexion Yittemaak : {{ .Token }}
+      Votre code de connexion Yittemaak est prêt. Il est valable pendant une
+      heure.
     </div>
     <table
       role="presentation"
@@ -21,56 +22,130 @@
       cellpadding="0"
       cellspacing="0"
       border="0"
-      style="width: 100%; background-color: #242424;"
+      style="width: 100%; background-color: #111827;"
     >
       <tr>
-        <td align="center" style="padding: 0 20px;">
+        <td align="center" style="padding: 32px 16px;">
           <table
             role="presentation"
-            width="580"
+            width="600"
             cellpadding="0"
             cellspacing="0"
             border="0"
-            style="width: 100%; max-width: 580px; border-collapse: collapse;"
+            style="width: 100%; max-width: 600px; border: 1px solid #354258; border-radius: 18px; border-collapse: separate; background-color: #1d2736;"
           >
             <tr>
-              <td style="padding: 46px 0 38px;">
-                <h1
-                  style="margin: 0 0 24px; color: #edf0ff; font-size: 30px; line-height: 1.25; font-weight: 700;"
-                >
-                  Votre code de connexion Yittemaak
-                </h1>
+              <td
+                style="height: 4px; border-radius: 18px 18px 0 0; background-color: #c1a55d; font-size: 0; line-height: 0;"
+              >
+                &nbsp;
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 36px 28px 12px;">
                 <p
-                  style="margin: 0; color: #b7c8e4; font-size: 20px; line-height: 1.2;"
+                  style="margin: 0 0 12px; color: #d3bb78; font-size: 12px; line-height: 1.4; font-weight: 700; letter-spacing: 2px;"
+                >
+                  YITTEMAAK
+                </p>
+                <h1
+                  style="margin: 0; color: #f3f6fc; font-size: 27px; line-height: 1.3; font-weight: 700;"
+                >
+                  Votre code de connexion
+                </h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 28px 0;">
+                <p
+                  style="margin: 0; color: #c4cfdf; font-size: 16px; line-height: 1.65;"
                 >
                   Bonjour,<br />
-                  Saisissez ce code pour vous connecter à Yittemaak. Il est
-                  valable 1 heure.
+                  Saisissez le code ci-dessous pour vous connecter à votre
+                  espace Yittemaak.
                 </p>
-                <p
-                  style="margin: 36px 0 38px; color: #8baaff; font-size: 44px; line-height: 1.2; font-weight: 700; letter-spacing: 10px;"
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 26px 28px 18px;">
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="width: 100%; border: 1px solid #425574; border-radius: 14px; background-color: #25344a;"
                 >
-                  {{ .Token }}
+                  <tr>
+                    <td align="center" style="padding: 22px 16px 8px;">
+                      <span style="color: #9db8ff; font-family: 'Courier New', Courier, monospace; font-size: 42px; line-height: 1.25; font-weight: 700; letter-spacing: 10px;">{{ .Token }}</span>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td align="center" style="padding: 0 16px 20px;">
+                      <span
+                        style="color: #c4cfdf; font-size: 13px; line-height: 1.5;"
+                      >
+                        CODE À USAGE UNIQUE · VALABLE 1 HEURE
+                      </span>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 0 28px 24px;">
+                <table
+                  role="presentation"
+                  width="100%"
+                  cellpadding="0"
+                  cellspacing="0"
+                  border="0"
+                  style="width: 100%; border-left: 3px solid #c1a55d; background-color: #263142;"
+                >
+                  <tr>
+                    <td style="padding: 14px 16px;">
+                      <p
+                        style="margin: 0; color: #e0e7f2; font-size: 14px; line-height: 1.6;"
+                      >
+                        <strong>Important :</strong> seul le code du dernier
+                        e-mail reçu fonctionne. Si vous demandez un nouveau
+                        code, celui-ci sera annulé.
+                      </p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="padding: 0 28px 32px; border-bottom: 1px solid #354258;"
+              >
+                <p
+                  style="margin: 0; color: #aebbd0; font-size: 14px; line-height: 1.6;"
+                >
+                  Si vous n’êtes pas à l’origine de cette demande, ignorez cet
+                  e-mail. Votre compte restera sécurisé.
                 </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 20px 28px 28px;">
                 <p
-                  style="margin: 0 0 20px; color: #b7c8e4; font-size: 20px; line-height: 1.2;"
+                  style="margin: 0; color: #9aa9bf; font-size: 13px; line-height: 1.5;"
                 >
-                  <strong
-                    >Seul le code du dernier e-mail reçu fonctionne.</strong
-                  >
-                  Si vous demandez un nouveau code, celui de cet e-mail ne
-                  fonctionnera plus.
-                </p>
-                <p
-                  style="margin: 0; color: #9eafca; font-size: 18px; line-height: 1.2;"
-                >
-                  Si vous n'êtes pas à l'origine de cette demande, ignorez cet
-                  e-mail.<br />
-                  — L'équipe Yittemaak
+                  Cordialement,<br />
+                  <strong style="color: #d5deeb;">L’équipe Yittemaak</strong>
                 </p>
               </td>
             </tr>
           </table>
+          <p
+            style="margin: 18px 0 0; color: #8593a8; font-size: 12px; line-height: 1.5; text-align: center;"
+          >
+            Message automatique — merci de ne pas répondre directement à cet
+            e-mail.
+          </p>
         </td>
       </tr>
     </table>

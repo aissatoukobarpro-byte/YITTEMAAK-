@@ -1,7 +1,7 @@
 project_id = "efqywapivrlmpzphyrld"
 
 [auth.email]
-otp_length = 6
+otp_length = 8
 otp_expiry = 3600
 
 [auth.email.template.magic_link]

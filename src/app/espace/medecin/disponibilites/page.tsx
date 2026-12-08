@@ -6,9 +6,10 @@ import {
 } from "@/components/portal/portal-session";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { ArrowLeft, Clock3, Save, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Clock3, Save, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
 
 type Availability = {
   id: string;
@@ -24,24 +25,8 @@ type AvailabilityRow = {
   end: string;
 };
 
-type TimePart = "hour" | "minute";
-
-const hours = Array.from({ length: 24 }, (_, hour) =>
-  String(hour).padStart(2, "0"),
-);
-const minutes = Array.from({ length: 60 }, (_, minute) =>
-  String(minute).padStart(2, "0"),
-);
-
 function isCompleteTime(value: string) {
   return /^\d{2}:\d{2}$/.test(value);
-}
-
-function updateTimePart(value: string, part: TimePart, nextValue: string) {
-  const [currentHour = "", currentMinute = ""] = value.split(":");
-  const hour = part === "hour" ? nextValue : currentHour;
-  const minute = part === "minute" ? nextValue : currentMinute;
-  return hour || minute ? `${hour}:${minute}` : "";
 }
 
 function createEmptyRow(): AvailabilityRow {
@@ -62,6 +47,117 @@ const weekdays = [
   "Vendredi",
   "Samedi",
 ];
+
+const TIME_PICKER_ROW_HEIGHT = 36;
+const TIME_PICKER_CYCLES = 5;
+const TIME_PICKER_MIDDLE_CYCLE = Math.floor(TIME_PICKER_CYCLES / 2);
+
+const hourWheelOptions = Array.from(
+  { length: 24 * TIME_PICKER_CYCLES },
+  (_, index) => {
+    const value = index % 24;
+    const label = String(value).padStart(2, "0");
+    return {
+      id: `${Math.floor(index / 24)}-${label}`,
+      index,
+      value,
+      label,
+    };
+  },
+);
+
+const minuteWheelOptions = Array.from(
+  { length: 60 * TIME_PICKER_CYCLES },
+  (_, index) => {
+    const value = index % 60;
+    const label = String(value).padStart(2, "0");
+    return {
+      id: `${Math.floor(index / 60)}-${label}`,
+      index,
+      value,
+      label,
+    };
+  },
+);
+
+function getCyclicTimeValue(index: number, optionCount: number) {
+  return ((index % optionCount) + optionCount) % optionCount;
+}
+
+function handleTimeWheelScroll(
+  wheelRef: RefObject<HTMLFieldSetElement>,
+  optionCount: number,
+  setValue: (value: number) => void,
+  setIndex: (index: number) => void,
+) {
+  const wheel = wheelRef.current;
+  if (!wheel) return;
+
+  let index = Math.round(wheel.scrollTop / TIME_PICKER_ROW_HEIGHT);
+  const value = getCyclicTimeValue(index, optionCount);
+  if (index < optionCount || index >= optionCount * (TIME_PICKER_CYCLES - 1)) {
+    index = TIME_PICKER_MIDDLE_CYCLE * optionCount + value;
+    wheel.scrollTop = index * TIME_PICKER_ROW_HEIGHT;
+  }
+
+  setValue(value);
+  setIndex(index);
+}
+
+function moveTimeWheel(
+  event: ReactKeyboardEvent<HTMLFieldSetElement>,
+  wheelRef: RefObject<HTMLFieldSetElement>,
+  optionCount: number,
+  setValue: (value: number) => void,
+  setIndex: (index: number) => void,
+) {
+  const wheel = wheelRef.current;
+  if (!wheel) return;
+
+  let nextIndex = Math.round(wheel.scrollTop / TIME_PICKER_ROW_HEIGHT);
+
+  switch (event.key) {
+    case "ArrowUp":
+      nextIndex -= 1;
+      break;
+    case "ArrowDown":
+      nextIndex += 1;
+      break;
+    case "PageUp":
+      nextIndex -= 5;
+      break;
+    case "PageDown":
+      nextIndex += 5;
+      break;
+    case "Home":
+      nextIndex = Math.floor(nextIndex / optionCount) * optionCount;
+      break;
+    case "End":
+      nextIndex =
+        Math.floor(nextIndex / optionCount) * optionCount + optionCount - 1;
+      break;
+    default:
+      return;
+  }
+
+  event.preventDefault();
+  const nextValue = getCyclicTimeValue(nextIndex, optionCount);
+  if (
+    nextIndex < optionCount ||
+    nextIndex >= optionCount * (TIME_PICKER_CYCLES - 1)
+  ) {
+    nextIndex = TIME_PICKER_MIDDLE_CYCLE * optionCount + nextValue;
+  }
+  setValue(nextValue);
+  setIndex(nextIndex);
+  wheel.scrollTo({
+    top: nextIndex * TIME_PICKER_ROW_HEIGHT,
+    behavior: "smooth",
+  });
+  wheel
+    .querySelector<HTMLButtonElement>(`[data-time-index="${nextIndex}"]`)
+    ?.focus();
+}
 
 export default function DoctorAvailabilityPage() {
   const profileState = usePortalProfile();
@@ -326,13 +422,13 @@ export default function DoctorAvailabilityPage() {
                             ariaLabel={`${day} — heure de début`}
                             value={row.start}
                             disabled={saving}
-                            onChange={(value) =>
+                            onChange={(time) =>
                               setRowsByWeekday((current) => ({
                                 ...current,
                                 [weekday]: (current[weekday] ?? []).map(
                                   (item) =>
                                     item.key === row.key
-                                      ? { ...item, start: value }
+                                      ? { ...item, start: time }
                                       : item,
                                 ),
                               }))
@@ -343,13 +439,13 @@ export default function DoctorAvailabilityPage() {
                             ariaLabel={`${day} — heure de fin`}
                             value={row.end}
                             disabled={saving}
-                            onChange={(value) =>
+                            onChange={(time) =>
                               setRowsByWeekday((current) => ({
                                 ...current,
                                 [weekday]: (current[weekday] ?? []).map(
                                   (item) =>
                                     item.key === row.key
-                                      ? { ...item, end: value }
+                                      ? { ...item, end: time }
                                       : item,
                                 ),
                               }))
@@ -408,44 +504,237 @@ function TimePicker({
   disabled: boolean;
   onChange: (value: string) => void;
 }) {
-  const separator = value.indexOf(":");
-  const hour = separator >= 0 ? value.slice(0, separator) : "";
-  const minute = separator >= 0 ? value.slice(separator + 1) : "";
+  const [isOpen, setIsOpen] = useState(false);
+  const [selectedHour, setSelectedHour] = useState<number | null>(null);
+  const [selectedMinute, setSelectedMinute] = useState<number | null>(null);
+  const [selectedHourIndex, setSelectedHourIndex] = useState<number | null>(
+    null,
+  );
+  const [selectedMinuteIndex, setSelectedMinuteIndex] = useState<number | null>(
+    null,
+  );
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const hourWheelRef = useRef<HTMLFieldSetElement>(null);
+  const minuteWheelRef = useRef<HTMLFieldSetElement>(null);
+  const initialSelectionRef = useRef({ hour: 9, minute: 0 });
+  const pickerId = useId();
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      if (hourWheelRef.current) {
+        hourWheelRef.current.scrollTop =
+          (TIME_PICKER_MIDDLE_CYCLE * 24 + initialSelectionRef.current.hour) *
+          TIME_PICKER_ROW_HEIGHT;
+      }
+      if (minuteWheelRef.current) {
+        minuteWheelRef.current.scrollTop =
+          (TIME_PICKER_MIDDLE_CYCLE * 60 + initialSelectionRef.current.minute) *
+          TIME_PICKER_ROW_HEIGHT;
+      }
+    });
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !pickerRef.current?.contains(event.target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
+  function openPicker() {
+    const [hourText, minuteText] = value.split(":");
+    const hour = Number(hourText);
+    const minute = Number(minuteText);
+    const nextHour =
+      Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 9;
+    const nextMinute =
+      Number.isInteger(minute) && minute >= 0 && minute <= 59 ? minute : 0;
+    initialSelectionRef.current = { hour: nextHour, minute: nextMinute };
+    setSelectedHour(nextHour);
+    setSelectedMinute(nextMinute);
+    setSelectedHourIndex(TIME_PICKER_MIDDLE_CYCLE * 24 + nextHour);
+    setSelectedMinuteIndex(TIME_PICKER_MIDDLE_CYCLE * 60 + nextMinute);
+    setIsOpen(true);
+  }
+
+  function applyTime() {
+    if (selectedHour === null || selectedMinute === null) return;
+    onChange(
+      `${String(selectedHour).padStart(2, "0")}:${String(selectedMinute).padStart(2, "0")}`,
+    );
+    setIsOpen(false);
+  }
 
   return (
-    <fieldset className="doctor-time-picker" aria-label={ariaLabel}>
-      <legend className="sr-only">{ariaLabel}</legend>
-      <select
-        aria-label={`${ariaLabel} — heure`}
-        value={hour}
+    <div className="doctor-time-picker" ref={pickerRef}>
+      <button
+        type="button"
+        className="doctor-time-trigger"
+        aria-label={`${ariaLabel}: ${value || "choisir l'heure"}`}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-controls={pickerId}
         disabled={disabled}
-        onChange={(event) =>
-          onChange(updateTimePart(value, "hour", event.target.value))
-        }
+        onClick={() => (isOpen ? setIsOpen(false) : openPicker())}
       >
-        <option value="">HH</option>
-        {hours.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-      <span aria-hidden="true">:</span>
-      <select
-        aria-label={`${ariaLabel} — minutes`}
-        value={minute}
-        disabled={disabled}
-        onChange={(event) =>
-          onChange(updateTimePart(value, "minute", event.target.value))
-        }
-      >
-        <option value="">MM</option>
-        {minutes.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </fieldset>
+        <Clock3 size={17} aria-hidden="true" />
+        <span>{value || "Choisir"}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {isOpen && (
+        <dialog
+          open
+          id={pickerId}
+          className="doctor-time-popover"
+          aria-label={`${ariaLabel} — choisir une heure`}
+        >
+          <div className="doctor-time-popover-heading">
+            <div>
+              <span>Choisir une heure</span>
+              <output aria-live="polite">
+                {`${selectedHour === null ? "--" : String(selectedHour).padStart(2, "0")}:${selectedMinute === null ? "--" : String(selectedMinute).padStart(2, "0")}`}
+              </output>
+            </div>
+            <button
+              type="button"
+              className="doctor-time-close"
+              aria-label="Fermer le sélecteur d’heure"
+              onClick={() => setIsOpen(false)}
+            >
+              <X size={17} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="doctor-time-wheel">
+            <fieldset
+              ref={hourWheelRef}
+              className="doctor-time-wheel-list"
+              onScroll={() => {
+                handleTimeWheelScroll(
+                  hourWheelRef,
+                  24,
+                  setSelectedHour,
+                  setSelectedHourIndex,
+                );
+              }}
+              onKeyDown={(event) =>
+                moveTimeWheel(
+                  event,
+                  hourWheelRef,
+                  24,
+                  setSelectedHour,
+                  setSelectedHourIndex,
+                )
+              }
+            >
+              <legend className="sr-only">Heures</legend>
+              {hourWheelOptions.map((option) => (
+                <button
+                  type="button"
+                  key={option.id}
+                  data-time-index={option.index}
+                  className="doctor-time-wheel-option"
+                  aria-label={`${option.label} heures`}
+                  aria-pressed={selectedHourIndex === option.index}
+                  tabIndex={selectedHourIndex === option.index ? 0 : -1}
+                  onClick={(event) => {
+                    event.currentTarget.focus();
+                    hourWheelRef.current?.scrollTo({
+                      top: option.index * TIME_PICKER_ROW_HEIGHT,
+                      behavior: "smooth",
+                    });
+                    setSelectedHour(option.value);
+                    setSelectedHourIndex(option.index);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </fieldset>
+            <span className="doctor-time-wheel-separator" aria-hidden="true">
+              :
+            </span>
+            <fieldset
+              ref={minuteWheelRef}
+              className="doctor-time-wheel-list"
+              onScroll={() => {
+                handleTimeWheelScroll(
+                  minuteWheelRef,
+                  60,
+                  setSelectedMinute,
+                  setSelectedMinuteIndex,
+                );
+              }}
+              onKeyDown={(event) =>
+                moveTimeWheel(
+                  event,
+                  minuteWheelRef,
+                  60,
+                  setSelectedMinute,
+                  setSelectedMinuteIndex,
+                )
+              }
+            >
+              <legend className="sr-only">Minutes</legend>
+              {minuteWheelOptions.map((option) => (
+                <button
+                  type="button"
+                  key={option.id}
+                  data-time-index={option.index}
+                  className="doctor-time-wheel-option"
+                  aria-label={`${option.label} minutes`}
+                  aria-pressed={selectedMinuteIndex === option.index}
+                  tabIndex={selectedMinuteIndex === option.index ? 0 : -1}
+                  onClick={(event) => {
+                    event.currentTarget.focus();
+                    minuteWheelRef.current?.scrollTo({
+                      top: option.index * TIME_PICKER_ROW_HEIGHT,
+                      behavior: "smooth",
+                    });
+                    setSelectedMinute(option.value);
+                    setSelectedMinuteIndex(option.index);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </fieldset>
+          </div>
+          <p className="doctor-time-hint">
+            Faites défiler les roues, puis appliquez l’heure choisie.
+          </p>
+          <div className="doctor-time-actions">
+            <button
+              type="button"
+              className="doctor-time-cancel"
+              onClick={() => setIsOpen(false)}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              className="doctor-time-apply"
+              onClick={applyTime}
+              disabled={selectedHour === null || selectedMinute === null}
+            >
+              Appliquer
+            </button>
+          </div>
+        </dialog>
+      )}
+    </div>
   );
 }
