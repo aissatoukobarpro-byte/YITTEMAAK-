@@ -24,6 +24,26 @@ type AvailabilityRow = {
   end: string;
 };
 
+type TimePart = "hour" | "minute";
+
+const hours = Array.from({ length: 24 }, (_, hour) =>
+  String(hour).padStart(2, "0"),
+);
+const minutes = Array.from({ length: 60 }, (_, minute) =>
+  String(minute).padStart(2, "0"),
+);
+
+function isCompleteTime(value: string) {
+  return /^\d{2}:\d{2}$/.test(value);
+}
+
+function updateTimePart(value: string, part: TimePart, nextValue: string) {
+  const [currentHour = "", currentMinute = ""] = value.split(":");
+  const hour = part === "hour" ? nextValue : currentHour;
+  const minute = part === "minute" ? nextValue : currentMinute;
+  return hour || minute ? `${hour}:${minute}` : "";
+}
+
 function createEmptyRow(): AvailabilityRow {
   return {
     key: crypto.randomUUID(),
@@ -124,16 +144,24 @@ export default function DoctorAvailabilityPage() {
     const rows = weekdays.flatMap((_, weekday) =>
       (rowsByWeekday[weekday] ?? []).map((row) => ({ weekday, row })),
     );
-    const incompleteRow = rows.find(
-      ({ row }) => Boolean(row.start) !== Boolean(row.end),
-    );
+    const incompleteRow = rows.find(({ row }) => {
+      const hasAnyTime = Boolean(row.start || row.end);
+      return (
+        hasAnyTime && (!isCompleteTime(row.start) || !isCompleteTime(row.end))
+      );
+    });
     if (incompleteRow) {
-      setError("Renseignez les deux horaires de chaque plage ou supprimez-la.");
+      setError(
+        "Choisissez une heure et des minutes pour le début et la fin, ou supprimez la plage.",
+      );
       return;
     }
 
     const invalidRow = rows.find(
-      ({ row }) => row.start && row.end && row.end <= row.start,
+      ({ row }) =>
+        isCompleteTime(row.start) &&
+        isCompleteTime(row.end) &&
+        row.end <= row.start,
     );
     if (invalidRow) {
       setError("L’heure de fin doit être postérieure à l’heure de début.");
@@ -142,7 +170,7 @@ export default function DoctorAvailabilityPage() {
 
     for (const [weekdayText, dayRows] of Object.entries(rowsByWeekday)) {
       const orderedRows = dayRows
-        .filter((row) => row.start && row.end)
+        .filter((row) => isCompleteTime(row.start) && isCompleteTime(row.end))
         .sort((left, right) => left.start.localeCompare(right.start));
       if (
         orderedRows.some(
@@ -156,7 +184,9 @@ export default function DoctorAvailabilityPage() {
       }
     }
 
-    const currentRows = rows.filter(({ row }) => row.start && row.end);
+    const currentRows = rows.filter(
+      ({ row }) => isCompleteTime(row.start) && isCompleteTime(row.end),
+    );
     const currentIds = new Set(
       currentRows.flatMap(({ row }) => (row.id ? [row.id] : [])),
     );
@@ -292,36 +322,34 @@ export default function DoctorAvailabilityPage() {
                           className="doctor-availability-range"
                           key={row.key}
                         >
-                          <input
-                            aria-label={`${day} — heure de début`}
-                            type="time"
+                          <TimePicker
+                            ariaLabel={`${day} — heure de début`}
                             value={row.start}
                             disabled={saving}
-                            onChange={(event) =>
+                            onChange={(value) =>
                               setRowsByWeekday((current) => ({
                                 ...current,
                                 [weekday]: (current[weekday] ?? []).map(
                                   (item) =>
                                     item.key === row.key
-                                      ? { ...item, start: event.target.value }
+                                      ? { ...item, start: value }
                                       : item,
                                 ),
                               }))
                             }
                           />
                           <span className="doctor-availability-dash">—</span>
-                          <input
-                            aria-label={`${day} — heure de fin`}
-                            type="time"
+                          <TimePicker
+                            ariaLabel={`${day} — heure de fin`}
                             value={row.end}
                             disabled={saving}
-                            onChange={(event) =>
+                            onChange={(value) =>
                               setRowsByWeekday((current) => ({
                                 ...current,
                                 [weekday]: (current[weekday] ?? []).map(
                                   (item) =>
                                     item.key === row.key
-                                      ? { ...item, end: event.target.value }
+                                      ? { ...item, end: value }
                                       : item,
                                 ),
                               }))
@@ -366,5 +394,58 @@ export default function DoctorAvailabilityPage() {
         </PortalShell>
       )}
     </PortalAccess>
+  );
+}
+
+function TimePicker({
+  ariaLabel,
+  value,
+  disabled,
+  onChange,
+}: {
+  ariaLabel: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+}) {
+  const separator = value.indexOf(":");
+  const hour = separator >= 0 ? value.slice(0, separator) : "";
+  const minute = separator >= 0 ? value.slice(separator + 1) : "";
+
+  return (
+    <fieldset className="doctor-time-picker" aria-label={ariaLabel}>
+      <legend className="sr-only">{ariaLabel}</legend>
+      <select
+        aria-label={`${ariaLabel} — heure`}
+        value={hour}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange(updateTimePart(value, "hour", event.target.value))
+        }
+      >
+        <option value="">HH</option>
+        {hours.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      <span aria-hidden="true">:</span>
+      <select
+        aria-label={`${ariaLabel} — minutes`}
+        value={minute}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange(updateTimePart(value, "minute", event.target.value))
+        }
+      >
+        <option value="">MM</option>
+        {minutes.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </fieldset>
   );
 }

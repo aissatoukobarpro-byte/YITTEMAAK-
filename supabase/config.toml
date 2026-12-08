@@ -1,4 +1,12 @@
 project_id = "efqywapivrlmpzphyrld"
 
+[auth.email]
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.magic_link]
+subject = "Votre code de connexion Yittemaak"
+content_path = "./supabase/templates/magic_link.html"
+
 [functions.report-ready-email]
 verify_jwt = false

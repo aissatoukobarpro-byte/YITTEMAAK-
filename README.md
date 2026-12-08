@@ -35,9 +35,14 @@ ajouter dans `.env.local`. Une connexion directe à PostgreSQL n’est pas
 nécessaire pour le client Supabase ou l’authentification.
 
 La page de connexion envoie un code OTP uniquement aux comptes existants
-(`shouldCreateUser: false`). Dans **Authentication → Email Templates**, le
-modèle utilisé doit afficher `{{ .Token }}` pour que la famille puisse saisir
-le code ; le SMTP seul ne règle pas le contenu du message.
+(`shouldCreateUser: false`). Le modèle de référence, l’objet et l’expiration
+d’une heure sont dans `supabase/templates/magic_link.html` et
+`supabase/config.toml`. Pour le projet hébergé, reporter le sujet et le contenu
+HTML dans **Authentication → Email Templates → Magic link**, puis régler la
+durée OTP à 3600 secondes dans les paramètres Auth. Configurer le nom
+d’expéditeur `YITTEMAAK` et l’adresse `noreply@yittemaak.com` dans les réglages
+SMTP Supabase; cette adresse doit être vérifiée chez le fournisseur SMTP.
+Le SMTP seul ne règle pas le contenu du message.
 
 Les formulaires publics enregistrent les demandes dans `aidant_requests` et les
 candidatures dans `caregiver_applications`, selon les autorisations RLS de la

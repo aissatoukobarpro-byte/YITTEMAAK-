@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="supported-color-schemes" content="dark" />
+    <title>Votre code de connexion Yittemaak</title>
+  </head>
+  <body
+    style="margin: 0; padding: 0; background-color: #242424; color: #b7c8e4; font-family: Arial, Helvetica, sans-serif;"
+  >
+    <div
+      style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;"
+    >
+      Votre code de connexion Yittemaak : {{ .Token }}
+    </div>
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      style="width: 100%; background-color: #242424;"
+    >
+      <tr>
+        <td align="center" style="padding: 0 20px;">
+          <table
+            role="presentation"
+            width="580"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            style="width: 100%; max-width: 580px; border-collapse: collapse;"
+          >
+            <tr>
+              <td style="padding: 46px 0 38px;">
+                <h1
+                  style="margin: 0 0 24px; color: #edf0ff; font-size: 30px; line-height: 1.25; font-weight: 700;"
+                >
+                  Votre code de connexion Yittemaak
+                </h1>
+                <p
+                  style="margin: 0; color: #b7c8e4; font-size: 20px; line-height: 1.2;"
+                >
+                  Bonjour,<br />
+                  Saisissez ce code pour vous connecter à Yittemaak. Il est
+                  valable 1 heure.
+                </p>
+                <p
+                  style="margin: 36px 0 38px; color: #8baaff; font-size: 44px; line-height: 1.2; font-weight: 700; letter-spacing: 10px;"
+                >
+                  {{ .Token }}
+                </p>
+                <p
+                  style="margin: 0 0 20px; color: #b7c8e4; font-size: 20px; line-height: 1.2;"
+                >
+                  <strong
+                    >Seul le code du dernier e-mail reçu fonctionne.</strong
+                  >
+                  Si vous demandez un nouveau code, celui de cet e-mail ne
+                  fonctionnera plus.
+                </p>
+                <p
+                  style="margin: 0; color: #9eafca; font-size: 18px; line-height: 1.2;"
+                >
+                  Si vous n'êtes pas à l'origine de cette demande, ignorez cet
+                  e-mail.<br />
+                  — L'équipe Yittemaak
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
