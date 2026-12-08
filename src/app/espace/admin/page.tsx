@@ -622,6 +622,65 @@ function AdminWorkspace() {
     setBusy("");
   }
 
+  async function ensureDoctorAccount(
+    application: ApplicationRow,
+  ): Promise<"created" | "existing" | null> {
+    const email = application.email.trim().toLowerCase();
+    const { data: existingProfile, error: profileError } = await client
+      .from("profiles")
+      .select("id, role")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error("Could not look up caregiver account:", profileError.code);
+      setError("Impossible de vérifier le compte de cette candidature.");
+      return null;
+    }
+
+    if (existingProfile) {
+      if (existingProfile.role !== "medecin") {
+        setError(
+          "Cette adresse est déjà associée à un compte avec un autre rôle. Vérifiez le compte avant de poursuivre.",
+        );
+        return null;
+      }
+      return "existing";
+    }
+
+    const { error: createError } = await client.rpc("admin_create_user", {
+      p_email: email,
+      p_full_name: application.full_name,
+      p_role: "medecin",
+    });
+    if (createError) {
+      console.error(
+        "Could not create approved doctor account:",
+        createError.code,
+      );
+      setError(
+        "Le compte Médecin n’a pas pu être créé. Vérifiez l’adresse et réessayez.",
+      );
+      return null;
+    }
+    return "created";
+  }
+
+  async function createAcceptedDoctorAccount(application: ApplicationRow) {
+    setBusy(application.id);
+    setError("");
+    setSuccess("");
+    const accountResult = await ensureDoctorAccount(application);
+    if (accountResult) {
+      setSuccess(
+        accountResult === "created"
+          ? `Compte Médecin créé pour ${application.full_name}. La personne peut demander un code OTP avec cette adresse.`
+          : `Un compte Médecin existe déjà pour ${application.email}.`,
+      );
+    }
+    setBusy("");
+  }
+
   async function updateApplicationStatus(
     application: ApplicationRow,
     status: string,
@@ -629,6 +688,16 @@ function AdminWorkspace() {
     setBusy(application.id);
     setError("");
     setSuccess("");
+    let accountResult: "created" | "existing" | null = null;
+
+    if (status === "acceptee") {
+      accountResult = await ensureDoctorAccount(application);
+      if (!accountResult) {
+        setBusy("");
+        return;
+      }
+    }
+
     const { error: updateError } = await client
       .from("caregiver_applications")
       .update({ status })
@@ -638,14 +707,24 @@ function AdminWorkspace() {
         "Could not update caregiver application:",
         updateError.code,
       );
-      setError("Le statut de la candidature n’a pas pu être modifié.");
+      setError(
+        accountResult
+          ? "Le compte Médecin est prêt, mais le statut de la candidature n’a pas pu être modifié. Réessayez."
+          : "Le statut de la candidature n’a pas pu être modifié.",
+      );
     } else {
       setApplications((current) =>
         current.map((item) =>
           item.id === application.id ? { ...item, status } : item,
         ),
       );
-      setSuccess("Statut de la candidature mis à jour.");
+      setSuccess(
+        status === "acceptee"
+          ? accountResult === "created"
+            ? `Candidature acceptée et compte Médecin créé pour ${application.full_name}. La personne peut demander un code OTP avec cette adresse.`
+            : `Candidature acceptée; le compte Médecin de ${application.full_name} existe déjà.`
+          : "Statut de la candidature mis à jour.",
+      );
     }
     setBusy("");
   }
@@ -784,6 +863,7 @@ function AdminWorkspace() {
               applications={applications}
               busy={busy}
               onStatus={updateApplicationStatus}
+              onCreateAccount={createAcceptedDoctorAccount}
               onDelete={deleteApplication}
             />
           )}
@@ -1680,11 +1760,13 @@ function ApplicationsView({
   applications,
   busy,
   onStatus,
+  onCreateAccount,
   onDelete,
 }: {
   applications: ApplicationRow[];
   busy: string;
   onStatus: (application: ApplicationRow, status: string) => void;
+  onCreateAccount: (application: ApplicationRow) => void;
   onDelete: (application: ApplicationRow) => void;
 }) {
   return (
@@ -1713,6 +1795,18 @@ function ApplicationsView({
                 <option value="acceptee">Acceptée</option>
                 <option value="refusee">Refusée</option>
               </select>
+              {application.status === "acceptee" && (
+                <button
+                  type="button"
+                  className="portal-button"
+                  disabled={busy === application.id}
+                  onClick={() => onCreateAccount(application)}
+                >
+                  {busy === application.id
+                    ? "Vérification…"
+                    : "Créer / vérifier le compte"}
+                </button>
+              )}
               <button
                 type="button"
                 className="portal-button"
