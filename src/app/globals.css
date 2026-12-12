@@ -602,6 +602,175 @@
   font-size: 14px;
 }
 
+.aidant-report-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(90vh, 840px);
+  max-height: min(90dvh, 840px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid #e6eaf1;
+  border-radius: 20px;
+  background: #fff;
+  color: #24334e;
+  box-shadow: 0 24px 80px rgb(12 25 50 / 24%);
+}
+
+.aidant-report-dialog::backdrop {
+  background: rgb(12 25 50 / 56%);
+  backdrop-filter: blur(3px);
+}
+
+.aidant-report-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 30px 32px 24px;
+  border-bottom: 1px solid #eef1f6;
+}
+
+.aidant-report-dialog-eyebrow {
+  margin: 0 0 8px;
+  color: #1b63c6;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.aidant-report-dialog-heading h2 {
+  margin: 0;
+  color: #0c1932;
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.aidant-report-dialog-date {
+  margin: 8px 0 0;
+  color: #74839b;
+  font-size: 14px;
+}
+
+.aidant-report-dialog-notice {
+  margin: 24px 32px 0;
+  padding: 14px 16px;
+  border-left: 4px solid #1b63c6;
+  border-radius: 0 10px 10px 0;
+  background: #f4f7fc;
+  color: #34445e;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.aidant-report-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px 32px 28px;
+}
+
+.aidant-report-section {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e9edf4;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.aidant-report-section dt {
+  margin-bottom: 9px;
+  color: #74839b;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.aidant-report-section dd {
+  margin: 0;
+  color: #17243b;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.aidant-report-section.geriatric {
+  grid-column: 1 / -1;
+  background: #f9fbfe;
+}
+
+.aidant-report-section.alert {
+  border-color: #e8d9ad;
+  background: #fcfbf6;
+}
+
+.aidant-report-section.alert dt {
+  color: #8a7130;
+}
+
+.aidant-report-section.next-appointment {
+  border-color: #d7e5f8;
+  background: #f6f9fe;
+}
+
+.aidant-report-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 32px;
+  border-top: 1px solid #eef1f6;
+  background: #fafbfc;
+}
+
+.aidant-report-dialog-footer p {
+  max-width: 440px;
+  margin: 0;
+  color: #74839b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+@media (max-width: 600px) {
+  .aidant-report-dialog {
+    width: calc(100vw - 20px);
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 16px;
+  }
+
+  .aidant-report-dialog-heading {
+    padding: 22px 20px 18px;
+  }
+
+  .aidant-report-dialog-heading h2 {
+    font-size: 22px;
+  }
+
+  .aidant-report-dialog-notice {
+    margin: 18px 20px 0;
+  }
+
+  .aidant-report-sections {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin: 16px 20px 20px;
+  }
+
+  .aidant-report-dialog-footer {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px 20px;
+  }
+
+  .aidant-report-dialog-footer .portal-button {
+    width: 100%;
+  }
+}
+
 .portal-error,
 .portal-success,
 .portal-warning {

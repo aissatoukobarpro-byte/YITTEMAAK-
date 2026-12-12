@@ -6,7 +6,7 @@ import {
 } from "@/components/portal/portal-session";
 import { PortalShell } from "@/components/portal/portal-shell";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Report = {
   id: string;
@@ -20,15 +20,35 @@ const sectionLabels: Record<string, string> = {
   diagnostic: "Diagnostic",
   observations: "Observations",
   plaintes: "Plaintes",
+  evaluation_geriatrique: "Évaluation gériatrique",
   recommandations: "Recommandations",
   analyse_paraclinique: "Analyse paraclinique",
   niveau_alerte: "Niveau d’alerte",
   suivi_prochain_rdv: "Prochain rendez-vous",
 };
 
+const geriatricLabels: Record<string, string> = {
+  mobilite: "Mobilité",
+  nutrition: "Nutrition",
+  cognition: "Cognition",
+  vision_audition: "Vision et audition",
+  psychologie: "Psychologie",
+};
+
 function displayContent(value: unknown): string {
   if (Array.isArray(value))
     return value.map(displayContent).filter(Boolean).join(", ");
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value)
+      .map(([key, item]) => {
+        const content = displayContent(item);
+        if (!content) return "";
+        const label = geriatricLabels[key] ?? key;
+        return `${label} : ${content}`;
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
   if (typeof value === "string" || typeof value === "number")
     return String(value);
   if (typeof value === "boolean") return value ? "Oui" : "Non";
@@ -42,6 +62,7 @@ export default function AidantConsultationsPage() {
   const [selected, setSelected] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const reportDialogRef = useRef<HTMLDialogElement>(null);
 
   const loadReports = useCallback(async () => {
     if (!profile) return;
@@ -76,6 +97,14 @@ export default function AidantConsultationsPage() {
   useEffect(() => {
     void loadReports();
   }, [loadReports]);
+
+  useEffect(() => {
+    const dialog = reportDialogRef.current;
+    if (!dialog) return;
+
+    if (selected && !dialog.open) dialog.showModal();
+    if (!selected && dialog.open) dialog.close();
+  }, [selected]);
 
   async function openReport(report: Report) {
     setError("");
@@ -165,50 +194,87 @@ export default function AidantConsultationsPage() {
             </div>
           )}
 
-          {selected && (
-            <section
-              className="portal-card pad portal-section"
-              aria-labelledby="report-title"
-            >
-              <header>
-                <h2 id="report-title">
-                  Compte-rendu — {selected.senior?.full_name ?? "Votre proche"}
-                </h2>
-                <button
-                  type="button"
-                  className="portal-button"
-                  onClick={() => setSelected(null)}
-                >
-                  Fermer
-                </button>
-              </header>
-              <dl
-                className="portal-grid"
-                style={{
-                  gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-                }}
-              >
-                {Object.entries(selected.content_sections ?? {}).map(
-                  ([key, value]) => {
-                    const content = displayContent(value);
-                    if (!content) return null;
-                    return (
-                      <div className="portal-card pad" key={key}>
-                        <dt className="portal-label">
-                          {sectionLabels[key] ?? key}
-                        </dt>
-                        <dd
-                          style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}
+          <dialog
+            ref={reportDialogRef}
+            className="aidant-report-dialog"
+            aria-labelledby="report-title"
+            onCancel={(event) => {
+              event.preventDefault();
+              setSelected(null);
+            }}
+          >
+            {selected && (
+              <>
+                <header className="aidant-report-dialog-heading">
+                  <div>
+                    <p className="aidant-report-dialog-eyebrow">
+                      COMPTE-RENDU DE CONSULTATION
+                    </p>
+                    <h2 id="report-title">
+                      {selected.senior?.full_name ?? "Votre proche"}
+                    </h2>
+                    <p className="aidant-report-dialog-date">
+                      Consultation du{" "}
+                      {new Intl.DateTimeFormat("fr-FR", {
+                        dateStyle: "long",
+                        timeZone: "Africa/Dakar",
+                      }).format(new Date(selected.created_at))}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="admin-user-dialog-close"
+                    aria-label="Fermer le compte-rendu"
+                    onClick={() => setSelected(null)}
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                </header>
+                <div className="aidant-report-dialog-notice">
+                  Informations transmises par le médecin pour le suivi de votre
+                  proche.
+                </div>
+                <dl className="aidant-report-sections">
+                  {Object.entries(selected.content_sections ?? {}).map(
+                    ([key, value]) => {
+                      const content = displayContent(value);
+                      if (!content) return null;
+                      return (
+                        <div
+                          className={`aidant-report-section${key === "niveau_alerte" ? " alert" : ""}${key === "suivi_prochain_rdv" ? " next-appointment" : ""}${key === "evaluation_geriatrique" ? " geriatric" : ""}`}
+                          key={key}
                         >
-                          {content}
-                        </dd>
-                      </div>
-                    );
-                  },
-                )}
-              </dl>
-            </section>
-          )}
+                          <dt>{sectionLabels[key] ?? key}</dt>
+                          <dd>{content}</dd>
+                        </div>
+                      );
+                    },
+                  )}
+                  {!Object.values(selected.content_sections ?? {}).some(
+                    (value) => displayContent(value),
+                  ) && (
+                    <p className="portal-muted">
+                      Aucune information détaillée n’a été renseignée pour ce
+                      compte-rendu.
+                    </p>
+                  )}
+                </dl>
+                <footer className="aidant-report-dialog-footer">
+                  <p>
+                    Pour votre confidentialité, consultez ces informations
+                    uniquement dans votre espace sécurisé.
+                  </p>
+                  <button
+                    type="button"
+                    className="portal-button primary"
+                    onClick={() => setSelected(null)}
+                  >
+                    Fermer
+                  </button>
+                </footer>
+              </>
+            )}
+          </dialog>
         </PortalShell>
       )}
     </PortalAccess>

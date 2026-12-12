@@ -78,9 +78,54 @@ export default {
             to: [{ email: aidant.email }],
             subject: "Votre compte-rendu Yittemaak est disponible",
             textContent:
-              "Un nouveau compte-rendu est disponible dans votre espace Yittemaak. Connectez-vous pour le consulter. Pour votre sécurité, aucun détail médical n’est envoyé par e-mail.",
-            htmlContent:
-              "<p>Un nouveau compte-rendu est disponible dans votre espace Yittemaak.</p><p>Connectez-vous pour le consulter. Pour votre sécurité, aucun détail médical n’est envoyé par e-mail.</p>",
+              "Votre compte-rendu est prêt.\n\nUn nouveau compte-rendu est disponible dans votre espace famille Yittemaak. Connectez-vous depuis votre navigateur habituel pour le consulter.\n\nPour protéger la vie privée de votre proche, aucun détail médical n’est envoyé dans cet e-mail.",
+            htmlContent: `<!doctype html>
+<html lang="fr">
+  <body style="margin: 0; padding: 0; background-color: #f4f6fb; font-family: Arial, Helvetica, sans-serif; color: #0c1932;">
+    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;">Votre compte-rendu est prêt à être consulté dans votre espace famille Yittemaak.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fb" style="width: 100%; background-color: #f4f6fb;">
+      <tr>
+        <td align="center" style="padding: 32px 16px;">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; border: 1px solid #e6eaf1; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
+            <tr>
+              <td bgcolor="#0c1932" style="padding: 28px 32px; background-color: #0c1932;">
+                <p style="margin: 0; color: #ffffff; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: 1px;">YITTEMAAK</p>
+                <p style="margin: 6px 0 0; color: #d7dfed; font-size: 14px; line-height: 20px;">Suivi médical à domicile</p>
+              </td>
+            </tr>
+            <tr>
+              <td height="4" bgcolor="#b49747" style="height: 4px; background-color: #b49747; font-size: 0; line-height: 0;">&nbsp;</td>
+            </tr>
+            <tr>
+              <td style="padding: 36px 32px 24px;">
+                <p style="margin: 0 0 12px; color: #60718a; font-size: 15px; line-height: 22px;">Bonjour,</p>
+                <h1 style="margin: 0 0 16px; color: #0c1932; font-size: 26px; line-height: 34px; font-weight: 700;">Votre compte-rendu est prêt</h1>
+                <p style="margin: 0; color: #34445e; font-size: 16px; line-height: 26px;">Un nouveau compte-rendu est disponible dans votre espace famille Yittemaak. Connectez-vous depuis votre navigateur habituel pour le consulter.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 0 32px 32px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fb" style="width: 100%; border-left: 4px solid #1b63c6; background-color: #f4f6fb;">
+                  <tr>
+                    <td style="padding: 18px 20px;">
+                      <p style="margin: 0 0 6px; color: #0c1932; font-size: 14px; line-height: 20px; font-weight: 700;">Votre confidentialité est importante</p>
+                      <p style="margin: 0; color: #60718a; font-size: 14px; line-height: 22px;">Aucun détail médical n’est transmis dans cet e-mail. Consultez le compte-rendu dans votre espace sécurisé.</p>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#fafbfc" style="padding: 20px 32px; border-top: 1px solid #eef1f6; background-color: #fafbfc;">
+                <p style="margin: 0; color: #74839b; font-size: 12px; line-height: 19px;">Vous recevez ce message car un compte-rendu est disponible dans votre espace Yittemaak.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`,
           }),
         });
       } catch {
