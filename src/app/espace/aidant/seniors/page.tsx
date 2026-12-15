@@ -27,6 +27,21 @@ type Senior = {
   primary_doctor_name: string | null;
 };
 
+const birthMonths = [
+  "Janvier",
+  "Février",
+  "Mars",
+  "Avril",
+  "Mai",
+  "Juin",
+  "Juillet",
+  "Août",
+  "Septembre",
+  "Octobre",
+  "Novembre",
+  "Décembre",
+];
+
 export default function AidantSeniorsPage() {
   const profileState = usePortalProfile();
   const profile = profileState.status === "ready" ? profileState.profile : null;
@@ -36,7 +51,29 @@ export default function AidantSeniorsPage() {
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [birthYear, setBirthYear] = useState("");
+  const [birthMonth, setBirthMonth] = useState("");
+  const [birthDay, setBirthDay] = useState("");
   const formDialogRef = useRef<HTMLDialogElement>(null);
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
+  const birthYearOptions = Array.from(
+    { length: currentYear - 1899 },
+    (_, index) => currentYear - index,
+  );
+  const daysInSelectedMonth =
+    birthYear && birthMonth
+      ? new Date(Number(birthYear), Number(birthMonth), 0).getDate()
+      : 31;
+  const maxBirthDay =
+    Number(birthYear) === currentYear && Number(birthMonth) === currentMonth
+      ? Math.min(daysInSelectedMonth, today.getDate())
+      : daysInSelectedMonth;
+  const birthdate =
+    birthYear && birthMonth && birthDay
+      ? `${birthYear}-${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`
+      : "";
 
   const loadSeniors = useCallback(async () => {
     if (!profile) return;
@@ -68,13 +105,28 @@ export default function AidantSeniorsPage() {
     if (showForm && dialog && !dialog.open) dialog.showModal();
   }, [showForm]);
 
+  function resetBirthdate() {
+    setBirthYear("");
+    setBirthMonth("");
+    setBirthDay("");
+  }
+
   async function createSenior(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profile) return;
     const form = event.currentTarget;
     const formData = new FormData(form);
     const fullName = String(formData.get("full_name") ?? "").trim();
-    const dob = String(formData.get("dob") ?? "") || null;
+    const birthDateParts = [birthYear, birthMonth, birthDay];
+    if (birthDateParts.some(Boolean) && !birthDateParts.every(Boolean)) {
+      setError(
+        "Choisissez l’année, le mois et le jour, ou laissez la date de naissance vide.",
+      );
+      return;
+    }
+    const dob = birthDateParts.every(Boolean)
+      ? `${birthYear}-${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`
+      : null;
     const phone = String(formData.get("phone") ?? "").trim() || null;
     const address = String(formData.get("address") ?? "").trim() || null;
     const email =
@@ -131,6 +183,7 @@ export default function AidantSeniorsPage() {
         "La fiche est créée mais l’attestation n’a pas été enregistrée. Elle reste en attente de consentement ; contactez l’équipe avant toute visite.",
       );
       form.reset();
+      resetBirthdate();
       setShowForm(false);
       await loadSeniors();
       setSubmitting(false);
@@ -155,6 +208,7 @@ export default function AidantSeniorsPage() {
     }
 
     form.reset();
+    resetBirthdate();
     setShowForm(false);
     await loadSeniors();
     setSubmitting(false);
@@ -200,6 +254,7 @@ export default function AidantSeniorsPage() {
                 if (!submitting) {
                   setShowForm(false);
                   setError("");
+                  resetBirthdate();
                 }
               }}
             >
@@ -213,6 +268,7 @@ export default function AidantSeniorsPage() {
                   onClick={() => {
                     setShowForm(false);
                     setError("");
+                    resetBirthdate();
                   }}
                 >
                   <X size={16} aria-hidden="true" />
@@ -235,8 +291,76 @@ export default function AidantSeniorsPage() {
                     />
                   </div>
                   <div className="portal-field">
-                    <label htmlFor="senior-dob">Date de naissance</label>
-                    <input id="senior-dob" name="dob" type="date" />
+                    <label>Date de naissance</label>
+                    <div className="senior-birthdate-selects">
+                      <select
+                        aria-label="Année de naissance"
+                        autoComplete="bday-year"
+                        value={birthYear}
+                        onChange={(event) => {
+                          const nextYear = event.target.value;
+                          setBirthYear(nextYear);
+                          if (
+                            Number(nextYear) === currentYear &&
+                            Number(birthMonth) > currentMonth
+                          ) {
+                            setBirthMonth("");
+                          }
+                          setBirthDay("");
+                        }}
+                      >
+                        <option value="">Année</option>
+                        {birthYearOptions.map((year) => (
+                          <option key={year} value={year}>
+                            {year}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Mois de naissance"
+                        autoComplete="bday-month"
+                        value={birthMonth}
+                        onChange={(event) => {
+                          setBirthMonth(event.target.value);
+                          setBirthDay("");
+                        }}
+                      >
+                        <option value="">Mois</option>
+                        {birthMonths.map((month, index) => (
+                          <option
+                            key={month}
+                            value={index + 1}
+                            disabled={
+                              Number(birthYear) === currentYear &&
+                              index + 1 > currentMonth
+                            }
+                          >
+                            {month}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Jour de naissance"
+                        autoComplete="bday-day"
+                        value={birthDay}
+                        onChange={(event) => setBirthDay(event.target.value)}
+                      >
+                        <option value="">Jour</option>
+                        {Array.from(
+                          { length: maxBirthDay },
+                          (_, index) => index + 1,
+                        ).map((day) => (
+                          <option key={day} value={day}>
+                            {day}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <input type="hidden" name="dob" value={birthdate} />
+                    <small className="senior-birthdate-hint">
+                      Choisissez l’année, le mois et le jour. Ce champ est
+                      facultatif.
+                    </small>
                   </div>
                   <div className="portal-field">
                     <label htmlFor="senior-phone">Téléphone</label>
@@ -281,6 +405,7 @@ export default function AidantSeniorsPage() {
                     onClick={() => {
                       setShowForm(false);
                       setError("");
+                      resetBirthdate();
                     }}
                   >
                     Annuler

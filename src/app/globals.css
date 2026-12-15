@@ -540,6 +540,23 @@
   font-size: 14px;
 }
 
+.senior-birthdate-selects {
+  display: grid;
+  grid-template-columns: 1.05fr 1.5fr 0.8fr;
+  gap: 8px;
+}
+
+.senior-birthdate-selects select {
+  min-width: 0;
+  padding: 10px 8px;
+}
+
+.senior-birthdate-hint {
+  color: #74839b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .aidant-senior-dialog .portal-consent {
   padding: 16px;
   border-radius: 12px;
@@ -768,6 +785,18 @@
 
   .aidant-report-dialog-footer .portal-button {
     width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .senior-birthdate-selects {
+    grid-template-columns: 1fr 1.3fr 0.8fr;
+    gap: 5px;
+  }
+
+  .senior-birthdate-selects select {
+    padding-inline: 5px;
+    font-size: 14px;
   }
 }
 
