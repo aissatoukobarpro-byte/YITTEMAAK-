@@ -1,5 +1,6 @@
 "use client";
 
+import { DateField } from "@/components/portal/date-field";
 import {
   PortalAccess,
   usePortalProfile,
@@ -427,7 +428,13 @@ function ConsultationForm({
         <fieldset className="consultation-form-section">
           <legend>1. Informations</legend>
           <div className="consultation-fields-grid">
-            <Field label="Date du soin" name="date_soin" type="date" required />
+            <DateField
+              id="consult-date-soin"
+              name="date_soin"
+              label="Date du soin"
+              required
+              hint="Saisissez l’année, puis choisissez le mois et le jour."
+            />
             <Field
               label="Professionnel ayant saisi"
               name="professionnel_saisi"
@@ -502,10 +509,11 @@ function ConsultationForm({
               multiline
             />
             <Field label="Recommandations" name="recommandations" multiline />
-            <Field
+            <DateField
+              id="consult-next-appointment"
               label="Suivi — prochain rendez-vous"
               name="suivi_prochain_rdv"
-              type="date"
+              hint="Saisissez l’année, puis choisissez le mois et le jour."
             />
             <div className="portal-field">
               <label htmlFor="consult-alert">Niveau d’alerte</label>

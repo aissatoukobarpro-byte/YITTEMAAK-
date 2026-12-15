@@ -540,31 +540,66 @@
   font-size: 14px;
 }
 
-.senior-birthdate-selects {
+.portal-date-controls {
   display: grid;
-  grid-template-columns: 1.05fr 1.5fr 0.8fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.8fr);
   gap: 8px;
 }
 
-.senior-birthdate-selects input,
-.senior-birthdate-selects select {
+.portal-date-controls input,
+.portal-date-controls select {
   min-width: 0;
   min-height: 46px;
   padding: 10px 8px;
+  border: 1px solid #dce3ed;
   border-radius: 10px;
+  background: #fff;
+  color: #17243b;
+  font: inherit;
+  font-size: 16px;
   text-align: center;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease;
 }
 
-.senior-birthdate-selects input {
+.portal-date-controls input:focus,
+.portal-date-controls select:focus {
+  border-color: #b69b50;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(182 155 80 / 16%);
+}
+
+.portal-date-controls input {
   font-variant-numeric: tabular-nums;
 }
 
-.senior-birthdate-selects input::placeholder {
+.portal-date-controls input::placeholder {
   color: #74839b;
   font-size: 14px;
 }
 
-.senior-birthdate-hint {
+.portal-date-controls select:disabled {
+  cursor: not-allowed;
+  background-color: #f3f5f8;
+  color: #8995a5;
+}
+
+.portal-date-clear {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-height: 30px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: #60718a;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.portal-date-hint {
   color: #74839b;
   font-size: 12px;
   line-height: 1.45;
@@ -856,12 +891,13 @@
 }
 
 @media (max-width: 420px) {
-  .senior-birthdate-selects {
-    grid-template-columns: 1fr 1.3fr 0.8fr;
+  .portal-date-controls {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
     gap: 5px;
   }
 
-  .senior-birthdate-selects select {
+  .portal-date-controls input,
+  .portal-date-controls select {
     padding-inline: 5px;
     font-size: 14px;
   }
