@@ -42,6 +42,8 @@ const birthMonths = [
   "Décembre",
 ];
 
+const SENEGAL_PHONE_PATTERN = /^[37]\d{8}$/;
+
 export default function AidantSeniorsPage() {
   const profileState = usePortalProfile();
   const profile = profileState.status === "ready" ? profileState.profile : null;
@@ -54,16 +56,18 @@ export default function AidantSeniorsPage() {
   const [birthYear, setBirthYear] = useState("");
   const [birthMonth, setBirthMonth] = useState("");
   const [birthDay, setBirthDay] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const formDialogRef = useRef<HTMLDialogElement>(null);
   const today = new Date();
   const currentYear = today.getFullYear();
   const currentMonth = today.getMonth() + 1;
-  const birthYearOptions = Array.from(
-    { length: currentYear - 1899 },
-    (_, index) => currentYear - index,
-  );
+  const isValidBirthYear =
+    /^\d{4}$/.test(birthYear) &&
+    Number(birthYear) >= 1900 &&
+    Number(birthYear) <= currentYear;
   const daysInSelectedMonth =
-    birthYear && birthMonth
+    isValidBirthYear && birthMonth
       ? new Date(Number(birthYear), Number(birthMonth), 0).getDate()
       : 31;
   const maxBirthDay =
@@ -111,6 +115,11 @@ export default function AidantSeniorsPage() {
     setBirthDay("");
   }
 
+  function resetPhone() {
+    setPhoneNumber("");
+    setPhoneError("");
+  }
+
   async function createSenior(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profile) return;
@@ -118,16 +127,26 @@ export default function AidantSeniorsPage() {
     const formData = new FormData(form);
     const fullName = String(formData.get("full_name") ?? "").trim();
     const birthDateParts = [birthYear, birthMonth, birthDay];
-    if (birthDateParts.some(Boolean) && !birthDateParts.every(Boolean)) {
+    if (
+      birthDateParts.some(Boolean) &&
+      (!birthDateParts.every(Boolean) || !isValidBirthYear)
+    ) {
       setError(
-        "Choisissez l’année, le mois et le jour, ou laissez la date de naissance vide.",
+        `Choisissez une date complète avec une année entre 1900 et ${currentYear}, ou laissez la date vide.`,
       );
       return;
     }
     const dob = birthDateParts.every(Boolean)
       ? `${birthYear}-${birthMonth.padStart(2, "0")}-${birthDay.padStart(2, "0")}`
       : null;
-    const phone = String(formData.get("phone") ?? "").trim() || null;
+    if (phoneError) return;
+    if (phoneNumber && !SENEGAL_PHONE_PATTERN.test(phoneNumber)) {
+      setPhoneError(
+        "Entrez un numéro sénégalais valide de 9 chiffres, commençant par 3 ou 7.",
+      );
+      return;
+    }
+    const phone = phoneNumber ? `+221${phoneNumber}` : null;
     const address = String(formData.get("address") ?? "").trim() || null;
     const email =
       String(formData.get("email") ?? "")
@@ -184,6 +203,7 @@ export default function AidantSeniorsPage() {
       );
       form.reset();
       resetBirthdate();
+      resetPhone();
       setShowForm(false);
       await loadSeniors();
       setSubmitting(false);
@@ -209,6 +229,7 @@ export default function AidantSeniorsPage() {
 
     form.reset();
     resetBirthdate();
+    resetPhone();
     setShowForm(false);
     await loadSeniors();
     setSubmitting(false);
@@ -255,6 +276,7 @@ export default function AidantSeniorsPage() {
                   setShowForm(false);
                   setError("");
                   resetBirthdate();
+                  resetPhone();
                 }
               }}
             >
@@ -269,6 +291,7 @@ export default function AidantSeniorsPage() {
                     setShowForm(false);
                     setError("");
                     resetBirthdate();
+                    resetPhone();
                   }}
                 >
                   <X size={16} aria-hidden="true" />
@@ -293,33 +316,27 @@ export default function AidantSeniorsPage() {
                   <div className="portal-field">
                     <label>Date de naissance</label>
                     <div className="senior-birthdate-selects">
-                      <select
+                      <input
                         aria-label="Année de naissance"
                         autoComplete="bday-year"
+                        inputMode="numeric"
+                        maxLength={4}
+                        placeholder="Année"
                         value={birthYear}
                         onChange={(event) => {
-                          const nextYear = event.target.value;
+                          const nextYear = event.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 4);
                           setBirthYear(nextYear);
-                          if (
-                            Number(nextYear) === currentYear &&
-                            Number(birthMonth) > currentMonth
-                          ) {
-                            setBirthMonth("");
-                          }
+                          setBirthMonth("");
                           setBirthDay("");
                         }}
-                      >
-                        <option value="">Année</option>
-                        {birthYearOptions.map((year) => (
-                          <option key={year} value={year}>
-                            {year}
-                          </option>
-                        ))}
-                      </select>
+                      />
                       <select
                         aria-label="Mois de naissance"
                         autoComplete="bday-month"
                         value={birthMonth}
+                        disabled={!isValidBirthYear}
                         onChange={(event) => {
                           setBirthMonth(event.target.value);
                           setBirthDay("");
@@ -343,6 +360,7 @@ export default function AidantSeniorsPage() {
                         aria-label="Jour de naissance"
                         autoComplete="bday-day"
                         value={birthDay}
+                        disabled={!isValidBirthYear || !birthMonth}
                         onChange={(event) => setBirthDay(event.target.value)}
                       >
                         <option value="">Jour</option>
@@ -358,18 +376,82 @@ export default function AidantSeniorsPage() {
                     </div>
                     <input type="hidden" name="dob" value={birthdate} />
                     <small className="senior-birthdate-hint">
-                      Choisissez l’année, le mois et le jour. Ce champ est
-                      facultatif.
+                      Année (1900–{currentYear}), mois et jour. Date
+                      facultative.
                     </small>
                   </div>
                   <div className="portal-field">
                     <label htmlFor="senior-phone">Téléphone</label>
-                    <input
-                      id="senior-phone"
-                      name="phone"
-                      type="tel"
-                      maxLength={40}
-                    />
+                    <div className="senior-phone-input">
+                      <span className="senior-phone-prefix" aria-hidden="true">
+                        <span>🇸🇳</span>
+                        <span>+221</span>
+                      </span>
+                      <input
+                        id="senior-phone"
+                        name="phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        maxLength={18}
+                        placeholder="77 123 45 67"
+                        value={phoneNumber}
+                        aria-invalid={Boolean(phoneError)}
+                        aria-describedby={
+                          phoneError
+                            ? "senior-phone-hint senior-phone-error"
+                            : "senior-phone-hint"
+                        }
+                        onChange={(event) => {
+                          const rawValue = event.target.value;
+                          const compactValue = rawValue
+                            .trim()
+                            .replace(/[\s().-]/g, "");
+                          const hasInvalidCharacters = !/^\+?\d*$/.test(
+                            compactValue,
+                          );
+                          const digits = rawValue.replace(/\D/g, "");
+                          const localDigits = digits.startsWith("00221")
+                            ? digits.slice(5)
+                            : digits.startsWith("221") && digits.length > 9
+                              ? digits.slice(3)
+                              : digits;
+                          setPhoneNumber(localDigits);
+                          if (hasInvalidCharacters) {
+                            setPhoneError("Saisissez uniquement des chiffres.");
+                          } else if (localDigits.length > 9) {
+                            setPhoneError(
+                              "Un numéro sénégalais comporte 9 chiffres après +221.",
+                            );
+                          } else {
+                            setPhoneError("");
+                          }
+                        }}
+                        onBlur={() => {
+                          if (
+                            phoneNumber &&
+                            !SENEGAL_PHONE_PATTERN.test(phoneNumber)
+                          ) {
+                            setPhoneError(
+                              "Entrez un numéro sénégalais valide de 9 chiffres, commençant par 3 ou 7.",
+                            );
+                          }
+                        }}
+                      />
+                    </div>
+                    <small id="senior-phone-hint" className="senior-phone-hint">
+                      Numéro sénégalais au format +221, par exemple 77 123 45
+                      67.
+                    </small>
+                    {phoneError && (
+                      <small
+                        id="senior-phone-error"
+                        className="senior-phone-error"
+                        role="alert"
+                      >
+                        {phoneError}
+                      </small>
+                    )}
                   </div>
                   <div className="portal-field full">
                     <label htmlFor="senior-address">Adresse</label>
@@ -406,6 +488,7 @@ export default function AidantSeniorsPage() {
                       setShowForm(false);
                       setError("");
                       resetBirthdate();
+                      resetPhone();
                     }}
                   >
                     Annuler

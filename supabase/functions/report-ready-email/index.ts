@@ -65,6 +65,30 @@ export default {
         return Response.json({ error: "Service e-mail non configuré." }, { status: 500 });
       }
 
+      const configuredSiteUrl = Deno.env.get("SITE_URL");
+      if (!configuredSiteUrl) {
+        console.error("Site URL is not configured for report email links.");
+        return Response.json({ error: "URL du site non configurée." }, { status: 500 });
+      }
+
+      let siteUrl: URL;
+      try {
+        siteUrl = new URL(configuredSiteUrl);
+      } catch {
+        console.error("Site URL is invalid for report email links.");
+        return Response.json({ error: "URL du site invalide." }, { status: 500 });
+      }
+      const isLocalSite =
+        siteUrl.hostname === "localhost" || siteUrl.hostname === "127.0.0.1";
+      if (siteUrl.protocol !== "https:" && !(isLocalSite && siteUrl.protocol === "http:")) {
+        console.error("Site URL must use HTTPS for report email links.");
+        return Response.json({ error: "L’URL du site doit utiliser HTTPS." }, { status: 500 });
+      }
+
+      const siteOrigin = siteUrl.origin;
+      const loginUrl = new URL("/login", siteOrigin).toString();
+      const logoUrl = new URL("/assets/yittemaak-logo.png", siteOrigin).toString();
+
       let brevoResponse: Response;
       try {
         brevoResponse = await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -76,20 +100,22 @@ export default {
           body: JSON.stringify({
             sender: { email: senderEmail, name: senderName },
             to: [{ email: aidant.email }],
-            subject: "Votre compte-rendu Yittemaak est disponible",
+            subject: "La consultation de votre proche a été effectuée",
             textContent:
-              "Votre compte-rendu est prêt.\n\nUn nouveau compte-rendu est disponible dans votre espace famille Yittemaak. Connectez-vous depuis votre navigateur habituel pour le consulter.\n\nPour protéger la vie privée de votre proche, aucun détail médical n’est envoyé dans cet e-mail.",
+              `Le médecin a consulté votre proche. Le compte-rendu est disponible dans votre espace famille Yittemaak. Connectez-vous ici pour le consulter : ${loginUrl}\n\nPour protéger la vie privée de votre proche, aucun détail médical n’est envoyé dans cet e-mail.`,
             htmlContent: `<!doctype html>
 <html lang="fr">
   <body style="margin: 0; padding: 0; background-color: #f4f6fb; font-family: Arial, Helvetica, sans-serif; color: #0c1932;">
-    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;">Votre compte-rendu est prêt à être consulté dans votre espace famille Yittemaak.</div>
+    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; color: transparent;">Le médecin a consulté votre proche. Votre compte-rendu est disponible dans votre espace famille Yittemaak.</div>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f6fb" style="width: 100%; background-color: #f4f6fb;">
       <tr>
         <td align="center" style="padding: 32px 16px;">
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; border: 1px solid #e6eaf1; border-radius: 16px; overflow: hidden; background-color: #ffffff;">
             <tr>
               <td bgcolor="#0c1932" style="padding: 28px 32px; background-color: #0c1932;">
-                <p style="margin: 0; color: #ffffff; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: 1px;">YITTEMAAK</p>
+                <a href="${loginUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 6px 10px; border-radius: 10px; background-color: #ffffff; line-height: 0; text-decoration: none;">
+                  <img src="${logoUrl}" alt="Yittemaak — accéder à la page de connexion" width="130" style="display: block; width: 130px; max-width: 100%; height: auto; border: 0;" />
+                </a>
                 <p style="margin: 6px 0 0; color: #d7dfed; font-size: 14px; line-height: 20px;">Suivi médical à domicile</p>
               </td>
             </tr>
@@ -99,8 +125,11 @@ export default {
             <tr>
               <td style="padding: 36px 32px 24px;">
                 <p style="margin: 0 0 12px; color: #60718a; font-size: 15px; line-height: 22px;">Bonjour,</p>
-                <h1 style="margin: 0 0 16px; color: #0c1932; font-size: 26px; line-height: 34px; font-weight: 700;">Votre compte-rendu est prêt</h1>
-                <p style="margin: 0; color: #34445e; font-size: 16px; line-height: 26px;">Un nouveau compte-rendu est disponible dans votre espace famille Yittemaak. Connectez-vous depuis votre navigateur habituel pour le consulter.</p>
+                <h1 style="margin: 0 0 16px; color: #0c1932; font-size: 26px; line-height: 34px; font-weight: 700;">La consultation de votre proche a été effectuée</h1>
+                <p style="margin: 0; color: #34445e; font-size: 16px; line-height: 26px;">Le médecin a réalisé la consultation. Son compte-rendu est disponible dans votre espace famille Yittemaak.</p>
+                <p style="margin: 22px 0 0;">
+                  <a href="${loginUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 12px 18px; border-radius: 8px; background-color: #1b63c6; color: #ffffff; font-size: 14px; line-height: 20px; font-weight: 700; text-decoration: none;">Accéder à mon espace famille</a>
+                </p>
               </td>
             </tr>
             <tr>

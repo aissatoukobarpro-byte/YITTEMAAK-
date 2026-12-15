@@ -80,8 +80,9 @@ ni appliquées. Avant de les activer en préproduction :
    `report_notification`, puis enregistrer cette même clé dans **Database →
    Vault** sous `yittemaak_report_notification_api_key`.
 2. Dans **Edge Functions → Secrets**, définir `BREVO_API_KEY`,
-   `BREVO_SENDER_EMAIL` et `BREVO_SENDER_NAME`. L’adresse expéditrice doit être
-   vérifiée dans Brevo.
+   `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` et `SITE_URL` (URL HTTPS publique
+   du front, utilisée pour charger le logo et ouvrir la page de connexion).
+   L’adresse expéditrice doit être vérifiée dans Brevo.
 3. Déployer la fonction avec `supabase functions deploy report-ready-email`,
    puis appliquer uniquement la migration
    `20261207130000_report_ready_email.sql` sur le projet de préproduction.
